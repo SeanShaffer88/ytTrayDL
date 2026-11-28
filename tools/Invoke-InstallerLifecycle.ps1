@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('clean','upgrade','upgrade061-off','upgrade070-off','previous-stable')][string]$Scenario,
     [Parameter(Mandatory)][string]$Candidate,
     [Parameter(Mandatory)][string]$CandidateExe,
+    [string]$CandidateCliExe,
     [Parameter(Mandatory)][string]$StateProbe,
     [Parameter(Mandatory)][string]$EvidenceRoot,
     [switch]$TrustIsolatedRunner
@@ -149,6 +150,12 @@ try {
     Assert ((Get-FileHash $foreign).Hash -eq $foreignHash) 'candidate installation preserved foreign media hash'
     Assert ((Get-FileHash $exe -Algorithm SHA256).Hash -eq (Get-FileHash $CandidateExe -Algorithm SHA256).Hash) 'installed executable matches candidate artifact'
     Assert ((Get-FileHash -LiteralPath (Join-Path $install 'THIRD-PARTY-NOTICES.txt')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '../THIRD-PARTY-NOTICES.txt')).Hash) 'installer ships exact dependency notices'
+    if ($CandidateCliExe) {
+        $cli = Join-Path $install 'yttraydl-cli.exe'
+        Assert ((Get-FileHash -LiteralPath $cli).Hash -eq (Get-FileHash -LiteralPath $CandidateCliExe).Hash) 'installed console companion matches candidate artifact'
+        $cliHelp = & $cli --help | ConvertFrom-Json
+        Assert ($LASTEXITCODE -eq 0 -and $cliHelp.ok -and $cliHelp.result.usage -like '*plan*') 'installed console companion answers without the tray'
+    }
     Assert ((Get-Item $exe).VersionInfo.ProductVersion.Trim() -eq $candidateVersion) 'candidate executable product version'
     $registration = Get-ItemProperty $key
     Assert ($registration.DisplayVersion -eq $candidateVersion) 'same AppId registers candidate version'
@@ -175,7 +182,7 @@ try {
     Assert ((Get-FileHash $siblingShortcut).Hash -eq $siblingShortcutHash) 'candidate preserved unrelated sibling shortcut'
     Assert ((Get-ItemProperty -LiteralPath $runKey -Name $siblingRunName).$siblingRunName -eq 'field-071-unrelated-sentinel') 'candidate preserved unrelated startup value'
     Run-Installer (Join-Path $install 'unins000.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG=' + (Join-Path $EvidenceRoot 'uninstall.log'))) 'uninstall'
-    foreach ($file in @('yttraydl.exe','README.md','LICENSE','THIRD-PARTY-NOTICES.txt')) { Assert (!(Test-Path (Join-Path $install $file))) "uninstall removed owned file $file" }
+    foreach ($file in @('yttraydl.exe','yttraydl-cli.exe','README.md','LICENSE','THIRD-PARTY-NOTICES.txt')) { Assert (!(Test-Path (Join-Path $install $file))) "uninstall removed owned file $file" }
     Assert (!(Test-Path $key)) 'uninstall removed application registration'
     foreach ($shortcut in $shortcuts) { Assert (!(Test-Path $shortcut)) 'uninstall removed owned shortcut' }
     foreach ($link in $moduleLinks) { Assert (!(Test-Path (Join-Path $desktop $link.name))) "uninstall removed module shortcut $($link.name)" }

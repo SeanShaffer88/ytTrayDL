@@ -39,7 +39,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; Exceptional in-place migration for verified 0.6.1/0.7.0 inventories: append
 ; retains their unsafe recursive uninstall action. Replace the log while keeping
-; all three tracked files and explicit legacy optional-resource cleanup below.
+; the previously tracked files and explicit legacy optional-resource cleanup below.
 ; Future removed/renamed inventory needs exact legacy cleanup + migration tests.
 ; https://jrsoftware.org/ishelp/topic_setup_uninstalllogmode.htm
 ; https://jrsoftware.org/ishelp/topic_sameappnotes.htm
@@ -71,6 +71,7 @@ Name: "startup"; Description: "Start ytTrayDL when Windows starts (tray, no wind
 ; canonical provisioner but is never copied as a second installed executable.
 Source: "{#ExeSourceDir}\yttraydl.exe"; DestName: "tool-provisioner.exe"; Flags: dontcopy
 Source: "{#ExeSourceDir}\yttraydl.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#ExeSourceDir}\yttraydl-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion

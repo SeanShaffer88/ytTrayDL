@@ -74,6 +74,8 @@ pub fn inspect(
             "stream=index,codec_type,codec_name:stream_disposition=attached_pic:stream_tags:format_tags",
             "-of",
             "json",
+            "-protocol_whitelist",
+            "file,pipe",
             "-i",
         ])
         .arg(input);

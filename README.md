@@ -414,7 +414,7 @@ yt-dlp command building, download manager) is platform-independent and
 fully unit-tested; the tray/Win32 parts compile for Windows.
 
 ```powershell
-cargo build --release --locked --bin yttraydl # produces target\release\yttraydl.exe on Windows
+cargo build --release --locked --bin yttraydl --bin yttraydl-cli # produces target\release\yttraydl.exe on Windows
 cargo test --locked            # full test suite
 cargo clippy --all-targets --locked -- -D warnings
 ```
@@ -460,3 +460,55 @@ program; yt-dlp is published by its authors under the Unlicense.
 Settings value choices use radio buttons. Short groups are visible directly;
 larger groups open in a radio-button menu. Settings sections can be selected directly from the section menu. Pages and
 long lists remain paginated to keep Settings usable at compact sizes.
+
+## Command line for local AI and scripts
+
+Run the console companion next to the tray app. It does not start or control the tray.
+
+```powershell
+yttraydl-cli --help
+yttraydl-cli presets
+yttraydl-cli plan "https://www.youtube.com/watch?v=VIDEO_ID" --preset p720 --output "D:\Media"
+yttraydl-cli inspect "https://www.youtube.com/watch?v=VIDEO_ID"
+yttraydl-cli download "https://www.youtube.com/watch?v=VIDEO_ID" --output "D:\Media"
+yttraydl-cli history
+yttraydl-cli saved
+```
+
+Every call returns one JSON object on standard output. Exit codes: 0 success,
+2 bad arguments/settings, 3 yt-dlp unavailable, 4 download or inspection
+failed. Plan is offline and writes nothing. Inspect fetches metadata only.
+An explicit download writes media; only one item is selected unless you pass
+`--playlist`. The download result lists reported final files when available.
+
+The console uses the existing tool locations and download settings, including
+quality, container and destination. It ignores browser sign-ins, custom
+yt-dlp arguments/config files, plugins, and post-download commands. It uses
+the built-in filename template and leaves the tray queue, settings, history,
+saved links, and archive unchanged. The history and saved commands only read
+the existing tray records. A separate MCP server is not required to call
+these commands from an AI with terminal access.
+
+For local media:
+
+```powershell
+yttraydl-cli conversion-profiles
+yttraydl-cli convert ".\Input.mp4" ".\Output.webm" --profile webm --quality balanced --start 2.5 --end 8 --dry-run
+yttraydl-cli audio-tags ".\Song.mp3"
+yttraydl-cli playlist ".\Set.m3u"
+yttraydl-cli tag-copy ".\Song.mp3" ".\Tagged.mp3" ".\Edits.json"
+yttraydl-cli export-artwork ".\Song.mp3" ".\Cover.jpg"
+yttraydl-cli play ".\Song.mp3" --volume 40
+```
+
+Remove `--dry-run` to convert with ffmpeg. Conversion never overwrites an
+existing output; create its parent folder first. If conversion fails after
+starting, an incomplete output may remain. Audio tag inspection uses ffprobe
+only on the selected file. Playlist inspection reports up to 5,000 local
+entries without opening them, and skips remote entries. Playback opens ffplay
+for one local file and returns once it closes; ffplay is not installed by the
+app. To tag a copy, supply a JSON object such as `{"title":"New title"}`.
+Accepted keys are title, artist, album, albumArtist, track, date, genre, and
+lyrics. Unspecified fields and existing lyrics are kept; some other tags may
+not survive remuxing. Use an optional `--artwork FILE` for a local JPEG or PNG.
+The tray still handles online lyric lookup and its interactive player queue.

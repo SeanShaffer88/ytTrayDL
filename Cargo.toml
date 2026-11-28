@@ -2,6 +2,7 @@
 name = "yttraydl"
 version = "0.13.5"
 edition = "2021"
+default-run = "yttraydl"
 rust-version = "1.89"
 authors = ["Sean Shaffer"]
 description = "ytTrayDL — a quiet system-tray companion for yt-dlp. Copy a supported link and ytTrayDL offers to download it, or downloads it silently with your defaults."
@@ -92,7 +93,7 @@ lto = true
 codegen-units = 1
 strip = true
 
-# Regression-only executable; release builds/packaging select --bin yttraydl.
+# Regression-only executable; release builds select the tray and console binaries explicitly.
 [[bin]]
 name = "process_fixture"
 path = "tests/fixtures/process_fixture.rs"

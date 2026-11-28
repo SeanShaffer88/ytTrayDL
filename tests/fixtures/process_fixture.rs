@@ -1,4 +1,4 @@
-//! Controlled regression fixture. Release packaging must select --bin yttraydl.
+//! Controlled regression fixture. Release packaging must not ship it.
 use std::{
     io::{self, Write},
     time::Duration,
@@ -143,6 +143,38 @@ fn main() {
         Some("late") => {
             println!("final output");
             eprintln!("diagnostic");
+        }
+        Some("--ignore-config") => {
+            assert_eq!(args[1], "--no-plugin-dirs");
+            assert!(!args
+                .iter()
+                .any(|arg| arg == "--cookies-from-browser" || arg == "--exec"));
+            assert_eq!(args[args.len() - 2], "--");
+            if args.last().unwrap().ends_with("/fail") {
+                // A failing subprocess can still emit valid JSON.
+                println!("{{}}");
+                eprintln!("fixture failure");
+                std::process::exit(7);
+            }
+            if args.iter().any(|arg| arg == "--dump-single-json") {
+                println!("{{\"title\":\"Offline fixture\"}}");
+            } else {
+                assert!(args.iter().any(|arg| arg == "--no-overwrites"));
+                assert!(args.iter().any(|arg| arg == "--no-playlist"));
+                print!("yttraydl:fi");
+                io::stdout().flush().unwrap();
+                std::thread::sleep(Duration::from_millis(30));
+                print!("nal:Media café.mp4\r\nyttraydl:final:Last.mp4");
+            }
+        }
+        Some("-hide_banner") if args.iter().any(|arg| arg == "ytTrayDL Playback") => {
+            assert!(args
+                .windows(2)
+                .any(|pair| pair[0] == "-volume" && pair[1] == "40"));
+            assert!(args
+                .windows(2)
+                .any(|pair| pair[0] == "-protocol_whitelist" && pair[1] == "file,crypto,data"));
+            assert!(args.last().unwrap().ends_with("clip.mp4"));
         }
         Some("exit") => std::process::exit(7),
         _ => std::process::exit(2),

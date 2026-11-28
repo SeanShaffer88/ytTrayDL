@@ -78,12 +78,12 @@ jobs:
       - name: Tests (native)
         run: cargo test --locked
       - name: Release build
-        run: cargo build --release --locked --bin yttraydl
+        run: cargo build --release --locked --bin yttraydl --bin yttraydl-cli
       - name: Stage portable payload with dependency notices
         shell: pwsh
         run: |
           $null = New-Item -ItemType Directory -Path windows-payload
-          Copy-Item target/release/yttraydl.exe, README.md, LICENSE, THIRD-PARTY-NOTICES.txt -Destination windows-payload
+          Copy-Item target/release/yttraydl.exe, target/release/yttraydl-cli.exe, README.md, LICENSE, THIRD-PARTY-NOTICES.txt -Destination windows-payload
           Set-Content -LiteralPath windows-payload/portable.txt -Value '' -Encoding utf8NoBOM
       - name: Upload exe
         uses: actions/upload-artifact@v4
@@ -227,7 +227,7 @@ jobs:
           $candidate = @(Get-ChildItem candidate-setup -Filter '*.exe' -File)
           if ($candidate.Count -ne 1) { throw 'Expected exactly one candidate installer' }
           try {
-            ./tools/Invoke-InstallerLifecycle.ps1 -Scenario '${{ matrix.scenario }}' -Candidate $candidate[0].FullName -CandidateExe './candidate-exe/yttraydl.exe' -StateProbe "$env:RUNNER_TEMP/state-probe/InstallerStateProbe.exe" -EvidenceRoot "$env:RUNNER_TEMP/installer-evidence" -TrustIsolatedRunner
+            ./tools/Invoke-InstallerLifecycle.ps1 -Scenario '${{ matrix.scenario }}' -Candidate $candidate[0].FullName -CandidateExe './candidate-exe/yttraydl.exe' -CandidateCliExe './candidate-exe/yttraydl-cli.exe' -StateProbe "$env:RUNNER_TEMP/state-probe/InstallerStateProbe.exe" -EvidenceRoot "$env:RUNNER_TEMP/installer-evidence" -TrustIsolatedRunner
           } catch {
             $message = "$($_.Exception.Message)`n$($_.InvocationInfo.PositionMessage)".Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Installer lifecycle details::$message"

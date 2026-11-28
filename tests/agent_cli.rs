@@ -15,8 +15,14 @@ impl Fixture {
         ));
         fs::create_dir_all(root.join("ytTrayDL")).unwrap();
         let fixture = Self(root);
+        // Cargo can supply a repository-relative test-binary path. The app
+        // runs from a private directory, so place its tool fixture there too.
+        let ytdlp = fixture
+            .0
+            .join(format!("yt-dlp{}", std::env::consts::EXE_SUFFIX));
+        fs::copy(env!("CARGO_BIN_EXE_process_fixture"), &ytdlp).unwrap();
         let settings = json!({
-            "ytdlp_path": env!("CARGO_BIN_EXE_process_fixture"),
+            "ytdlp_path": ytdlp,
             "extra_args": "--exec unsupported",
             "cookies_from_browser": "unsupported",
         });

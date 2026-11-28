@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Local AI and scripts can now preview downloads, check video details, and download media without opening the tray app.
+- Convert or play local media, inspect playlists, and update tags or export cover art without changing the source file.
+
 ## 0.13.5 — Main window spacing and placement
 
 - Fill the main window space above the footer with navigation buttons.

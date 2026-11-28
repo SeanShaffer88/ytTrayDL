@@ -681,6 +681,7 @@ refreshed release artifacts and packed-crate consumption are tracked by the
 | Exit during real ffmpeg | Verified | Actual GUI Download and named main Exit, observed ffmpeg, exit0 and all five owned descendants gone; no completed history or subsequent writes |
 | DPI / monitor recovery | Partially verified | Pure boundary tests include negative origins, scaled dimensions across saved-state limits and oversized alignment; no physical display/DPI change performed |
 | Installer lifecycle | Verified for the historical candidate | Corrected hosted clean, 0.6.1 optional tasks on, 0.6.1 on-to-off and 0.7.0 on-to-off jobs passed on b25047b (53/63/63/63 assertions). Exact 0.8.0 jobs remain pending; interactive installer wizard and actual sign-in are not covered |
+| Headless console companion | Verified on Windows for local media | Process fixtures and actual yt-dlp/ffmpeg/ffprobe verified no-write previews, loopback download, file conversion and tag reading. Installer installation and removal remain covered by the isolated CI job. |
 | Other feature runtime coverage | Unverified by this pass | This does not extend qualification to channel watching, external extractor changes, actual sign-in/reboot, in-app tool installation or accessibility |
 
 The [release contract](RELEASE-0.8.0.md) describes current automated checks and

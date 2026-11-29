@@ -14,16 +14,27 @@ Settings use bounded pages, never scrollbars. Related controls share a page when
 space permits; use the section selector and Previous/Next page controls to reach
 all options. Domain rules and watched channels have independent list pages.
 Settings window resizing adjusts page capacity without changing saved preferences.
-The main window has a fixed size, adjusted only when necessary to fit a smaller
-monitor work area, and has no scrollbar. Its buttons are Player, Lyrics & Tags,
-Video Encoder, Settings, Downloads and Output Folder, in that order. On short
-work areas they use two columns in reading order. Navigation buttons fill the
-space above the bottom toolbar. Settings, Downloads, Player, Lyrics & Tags,
-Video Encoder and About open at the main window's position when possible (their
-placement is adjusted to keep them on the monitor). Moving an open window does
-not move it back until it is reopened. Detailed download activity,
-saved links, ignored links, failures, and tool progress/cancellation are in the
-Downloads window; install or configure media tools in Settings → Tools.
+Settings shares the main window's compact warm surfaces, clear tabs and framed
+content panel. Choice menus use bounded pages, and the automatic-save hint does
+not replace error feedback. See [Settings polish](docs/SETTINGS-POLISH-0.14.0.md).
+The main window starts at 600×450, is resizable, and keeps all six shortcuts in
+an evenly sized two-row grid: Player, Lyrics & Tags, Video Encoder, Settings,
+Downloads and Output Folder. Its larger multiline editor accepts up to 100 unique
+web links. Enter adds a new line; **Queue N Links** or **Ctrl+Enter** queues every
+valid link with your defaults, including domain quality pins. **Review Options**
+opens the existing per-link options instead. Pasting alone never starts a download.
+
+Use **Paste** to append clipboard text, **Clear** to empty the editor, and
+**Undo Clear** to restore the last explicitly cleared draft while the editor is
+empty. This backup stays in memory and is discarded after a successful submission.
+Invalid lines remain editable; duplicate links are counted rather than queued
+twice. Oversized input is rejected without a partial submission. See the
+[manual batch-input contract](docs/MANUAL-BATCH-INPUT.md).
+
+Settings, Downloads, Player, Lyrics & Tags, Video Encoder and About open at the
+main window's position when possible, adjusted to stay on the monitor. Detailed
+download activity, saved links, ignored links, failures, and tool progress and
+cancellation remain in Downloads. Configure media tools in Settings → Tools.
 
 The 0.8.1 responsiveness candidate fixes a measured GUI geometry stall and adds
 visible tool-download progress and cancellation. See the

@@ -2,6 +2,30 @@
 use super::super::settings_layout;
 use super::*;
 
+#[cfg(test)]
+#[derive(Clone, Debug)]
+struct SettingsChrome {
+    header: egui::Rect,
+    tabs: egui::Rect,
+    section: egui::Rect,
+    card: egui::Rect,
+    inner: egui::Rect,
+    footer: egui::Rect,
+}
+#[cfg(test)]
+impl Default for SettingsChrome {
+    fn default() -> Self {
+        Self {
+            header: egui::Rect::NOTHING,
+            tabs: egui::Rect::NOTHING,
+            section: egui::Rect::NOTHING,
+            card: egui::Rect::NOTHING,
+            inner: egui::Rect::NOTHING,
+            footer: egui::Rect::NOTHING,
+        }
+    }
+}
+
 pub(super) const SECTIONS: [&[&str]; 4] = [
     &["Monitoring", "Tray & Startup", "Popup", "Notifications"],
     &[
@@ -16,7 +40,7 @@ pub(super) const SECTIONS: [&[&str]; 4] = [
     ],
     &[
         "Ignored Domains",
-        "Auto-download Domains",
+        "Auto-Download Domains",
         "Allowed Domains",
         "Quality by Domain",
         "Channel Watcher",
@@ -133,6 +157,149 @@ fn field(ui: &mut egui::Ui, label: &str, value: &mut String, tip: &str) -> bool 
         .on_hover_text(tip)
         .changed()
 }
+fn choices_fit(ui: &egui::Ui, labels: &[&str]) -> bool {
+    choices_fit_width(ui, labels, ui.available_width())
+}
+fn choices_fit_width(ui: &egui::Ui, labels: &[&str], available_width: f32) -> bool {
+    let width: f32 = labels.iter().map(|text| button_width(ui, text)).sum();
+    width + ui.spacing().item_spacing.x * labels.len().saturating_sub(1) as f32 <= available_width
+}
+
+/// A bounded option menu. Its pages change presentation only, never the value.
+fn paged_choice<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut T,
+    options: &[(T, &str)],
+) -> bool {
+    let selected = options
+        .iter()
+        .position(|(option, _)| option == value)
+        .unwrap_or(0);
+    let text = options.get(selected).map_or("Select…", |(_, text)| *text);
+    let response = ui
+        .add_sized(
+            [ui.available_width(), ui.spacing().interact_size.y],
+            egui::Button::new(text).truncate(),
+        )
+        .on_hover_text(format!("Choose {label}"));
+    let center = egui::pos2(response.rect.right() - 12.0, response.rect.center().y);
+    ui.painter().line_segment(
+        [
+            center + egui::vec2(-3.0, -2.0),
+            center + egui::vec2(0.0, 1.0),
+        ],
+        egui::Stroke::new(1.5_f32, TEXT_DIM),
+    );
+    ui.painter().line_segment(
+        [
+            center + egui::vec2(0.0, 1.0),
+            center + egui::vec2(3.0, -2.0),
+        ],
+        egui::Stroke::new(1.5_f32, TEXT_DIM),
+    );
+    let screen = ui.ctx().content_rect();
+    let room = (response.rect.top() - screen.top())
+        .max(screen.bottom() - response.rect.bottom())
+        .max(1.0);
+    let frame = egui::Frame::popup(ui.style());
+    let line = ui
+        .text_style_height(&egui::TextStyle::Button)
+        .max(ui.text_style_height(&egui::TextStyle::Body))
+        .max(ui.spacing().interact_size.y)
+        .max(ui.spacing().icon_width)
+        + 2.0 * ui.spacing().button_padding.y;
+    let capacity = (((room - frame.total_margin().sum().y - line - 24.0) / (line + 5.0))
+        .floor()
+        .max(1.0) as usize)
+        .min(options.len().max(1));
+    let popup_width = response.rect.width().min(screen.width() - 16.0);
+    let inner_width = (popup_width - frame.total_margin().sum().x).max(1.0);
+    let option_height = capacity as f32 * (line + 5.0) - 5.0;
+    let key = response.id.with("option-page");
+    let mut page = if response.clicked() {
+        selected / capacity
+    } else {
+        ui.ctx()
+            .data(|data| data.get_temp::<usize>(key))
+            .unwrap_or(selected / capacity)
+    };
+    let range = settings_layout::collection_range(&mut page, options.len(), capacity);
+    let page_count = options.len().max(1).div_ceil(capacity);
+    let mut changed = false;
+    let popup = egui::Popup::menu(&response)
+        .width(popup_width)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            ui.set_width(inner_width);
+            ui.set_min_height(option_height + if page_count > 1 { line + 16.0 } else { 0.0 });
+            #[cfg(test)]
+            let mut option_bounds = Vec::new();
+            #[cfg(test)]
+            let mut option_ids = Vec::new();
+            ui.allocate_ui_with_layout(
+                egui::vec2(inner_width, option_height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_min_size(egui::vec2(inner_width, option_height));
+                    for index in range.clone() {
+                        let (option, text) = options[index];
+                        let selected = *value == option;
+                        let option_response = ui
+                            .push_id(("option", index), |ui| {
+                                ui.add_sized(
+                                    [inner_width, line],
+                                    egui::RadioButton::new(selected, text),
+                                )
+                            })
+                            .inner;
+                        #[cfg(test)]
+                        option_bounds.push((index, option_response.rect));
+                        #[cfg(test)]
+                        option_ids.push((index, option_response.id));
+                        if option_response.clicked() {
+                            if !selected {
+                                *value = option;
+                                changed = true;
+                            }
+                            ui.close();
+                        }
+                    }
+                },
+            );
+            if page_count > 1 {
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if navigation_button(ui, page > 0, "Previous", "Previous Choices").clicked() {
+                        page -= 1;
+                    }
+                    ui.label(format!("{} / {page_count}", page + 1));
+                    if navigation_button(ui, page + 1 < page_count, "Next", "Next Choices")
+                        .clicked()
+                    {
+                        page += 1;
+                    }
+                });
+            }
+            #[cfg(test)]
+            ui.ctx().data_mut(|data| {
+                data.insert_temp(egui::Id::new("settings-choice-options"), option_bounds);
+                data.insert_temp(egui::Id::new("settings-choice-option-ids"), option_ids)
+            });
+        });
+    ui.ctx().data_mut(|data| data.insert_temp(key, page));
+    #[cfg(test)]
+    if let Some(popup) = popup {
+        ui.ctx().data_mut(|data| {
+            data.insert_temp(egui::Id::new("settings-choice-popup"), popup.response.rect)
+        });
+    }
+    #[cfg(not(test))]
+    let _ = popup;
+    changed
+}
+
 fn choice<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
     label: &str,
@@ -142,31 +309,67 @@ fn choice<T: Copy + PartialEq>(
     if !label.is_empty() {
         ui.label(label);
     }
+    if options.len() > 3 {
+        return paged_choice(ui, label, value, options);
+    }
     let mut changed = false;
-    if options.len() <= 3 {
-        // Short groups stay visible without an extra click.
+    if choices_fit(
+        ui,
+        &options.iter().map(|(_, text)| *text).collect::<Vec<_>>(),
+    ) {
+        ui.horizontal_wrapped(|ui| {
+            for &(option, text) in options {
+                let selected = *value == option;
+                let response = ui.add(
+                    egui::Button::new(egui::RichText::new(text).color(if selected {
+                        TEXT_INVERSE
+                    } else {
+                        TEXT
+                    }))
+                    .selected(selected),
+                );
+                response.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::RadioButton,
+                        ui.is_enabled(),
+                        selected,
+                        text,
+                    )
+                });
+                if response.clicked() && !selected {
+                    *value = option;
+                    changed = true;
+                }
+            }
+        });
+    } else {
         for &(option, text) in options {
             changed |= ui.radio_value(value, option, text).changed();
         }
-    } else {
-        // Large groups would exceed the compact window's bounded page. Keep
-        // the current value visible and put the same radio controls in a
-        // scrollable popup rather than hiding options behind cyclic arrows.
-        let selected = options
-            .iter()
-            .find(|(option, _)| option == value)
-            .map_or("Select…", |(_, text)| *text);
-        egui::ComboBox::from_id_salt("choice")
-            .selected_text(selected)
-            .width((ui.available_width() - 16.0).max(1.0))
-            .show_ui(ui, |ui| {
-                for &(option, text) in options {
-                    changed |= ui.radio_value(value, option, text).changed();
-                }
-            });
     }
     changed
 }
+
+fn effective_row_height(ui: &egui::Ui, row: &str, width: f32) -> f32 {
+    let labels = match row {
+        "action" => Some(&["Ask Me (Popup)", "Auto-Download"][..]),
+        "container" => Some(&["MP4", "MKV", "Original (No Remux)"][..]),
+        "scope" => Some(
+            &[
+                "Known Video/Audio Sites + Allow List",
+                "Any Web Link",
+                "Only My Allow List",
+            ][..],
+        ),
+        _ => None,
+    };
+    if labels.is_some_and(|labels| choices_fit_width(ui, labels, width)) {
+        56.0
+    } else {
+        row_height(row)
+    }
+}
+
 fn number<N>(
     ui: &mut egui::Ui,
     label: &str,
@@ -208,39 +411,39 @@ pub(super) fn render_row(
     match row {
         "monitor" => check!(
             monitoring_enabled,
-            "Monitor clipboard",
+            "Monitor Clipboard",
             "When off, copied links are ignored; manual downloads remain available."
         ),
         "action" => {
             changed = choice(
                 ui,
-                "Default action",
+                "Default Action",
                 &mut s.default_action,
                 &[
-                    (DefaultAction::Prompt, "Ask me (popup)"),
-                    (DefaultAction::AutoDownload, "Auto-download"),
+                    (DefaultAction::Prompt, "Ask Me (Popup)"),
+                    (DefaultAction::AutoDownload, "Auto-Download"),
                 ],
             )
         }
         "scope" => {
             changed = choice(
                 ui,
-                "Supported links",
+                "Supported Links",
                 &mut s.detection_scope,
                 &[
                     (
                         DetectionScope::KnownSitesOnly,
-                        "Known video/audio sites + allow list",
+                        "Known Video/Audio Sites + Allow List",
                     ),
-                    (DetectionScope::AllUrls, "Any web link"),
-                    (DetectionScope::AllowListOnly, "Only my allow list"),
+                    (DetectionScope::AllUrls, "Any Web Link"),
+                    (DetectionScope::AllowListOnly, "Only My Allow List"),
                 ],
             )
         }
         "dedupe" => {
             changed = number(
                 ui,
-                "Ignore re-copies for",
+                "Ignore Re-Copies For",
                 &mut s.dedupe_window_secs,
                 0..=3600,
                 " s",
@@ -250,7 +453,7 @@ pub(super) fn render_row(
         "tray" => {
             let mut visible = s.tray_icon_visible;
             if ui
-                .checkbox(&mut visible, "Show tray icon")
+                .checkbox(&mut visible, "Show Tray Icon")
                 .on_hover_text("Ctrl+Alt+G or launch again to recover the panel")
                 .changed()
             {
@@ -264,14 +467,14 @@ pub(super) fn render_row(
         }
         "startup" => {
             let mut enabled = autostart;
-            if ui.checkbox(&mut enabled, "Start with Windows").changed() {
+            if ui.checkbox(&mut enabled, "Start With Windows").changed() {
                 out.set_autostart = Some(enabled);
             }
         }
         "close" => {
             changed = choice(
                 ui,
-                "When I close the main window",
+                "When I Close the Main Window",
                 &mut s.close_action,
                 &CloseAction::ALL.map(|v| (v, v.label())),
             )
@@ -279,7 +482,7 @@ pub(super) fn render_row(
         "queue" => {
             changed = choice(
                 ui,
-                "When the queue finishes",
+                "When the Queue Finishes",
                 &mut s.queue_empty_action,
                 &QueueEmptyAction::ALL.map(|v| (v, v.label())),
             )
@@ -287,7 +490,7 @@ pub(super) fn render_row(
         "popup-position" => {
             changed = choice(
                 ui,
-                "Popup position",
+                "Popup Position",
                 &mut s.popup_position,
                 &[
                     (PopupPosition::BottomRight, "Bottom-right"),
@@ -302,7 +505,7 @@ pub(super) fn render_row(
         "popup-timeout" => {
             changed = number(
                 ui,
-                "Popup auto-close",
+                "Popup Auto-Close",
                 &mut s.popup_timeout_secs,
                 0..=300,
                 " s",
@@ -311,27 +514,27 @@ pub(super) fn render_row(
         }
         "notify-complete" => check!(
             notify_on_complete,
-            "Completion toast",
+            "Completion Toast",
             "Brief toast naming the finished file"
         ),
-        "notify-error" => check!(notify_on_error, "Failure toast", "Show the download error"),
+        "notify-error" => check!(notify_on_error, "Failure Toast", "Show the download error"),
         "notify-start" => check!(
             notify_on_auto_start,
-            "Auto-download toast",
+            "Auto-Download Toast",
             "Confirm a copied link started downloading"
         ),
         "open-folder" => check!(
             open_folder_on_finish,
-            "Open finished folder",
+            "Open Finished Folder",
             "Opens Explorer for each finished download"
         ),
         "sound" => check!(
             sound_on_finish,
-            "Completion sound",
+            "Completion Sound",
             "Standard Windows notification sound"
         ),
         "folder" => {
-            ui.label("Download folder");
+            ui.label("Download Folder");
             ui.horizontal(|ui| {
                 let mut text = s.download_folder.display().to_string();
                 let width = remaining_after_button(ui, "Browse…");
@@ -353,7 +556,7 @@ pub(super) fn render_row(
         "template" => {
             changed = field(
                 ui,
-                "File name template",
+                "File Name Template",
                 &mut s.filename_template,
                 "yt-dlp output template: %(title)s [%(id)s].%(ext)s",
             )
@@ -361,7 +564,7 @@ pub(super) fn render_row(
         "preset" => {
             changed = choice(
                 ui,
-                "Default quality",
+                "Default Quality",
                 &mut s.default_preset,
                 &Preset::ALL.map(|v| (v, v.label())),
             )
@@ -369,7 +572,7 @@ pub(super) fn render_row(
         "format" => {
             changed = field(
                 ui,
-                "Custom format (-f)",
+                "Custom Format (-f)",
                 &mut s.custom_format,
                 "A yt-dlp format selector",
             )
@@ -382,7 +585,7 @@ pub(super) fn render_row(
                 &[
                     (Container::Mp4, "MP4"),
                     (Container::Mkv, "MKV"),
-                    (Container::Original, "Original (no remux)"),
+                    (Container::Original, "Original (No Remux)"),
                 ],
             )
         }
@@ -396,47 +599,47 @@ pub(super) fn render_row(
         }
         "thumbnail" => check!(
             embed_thumbnail,
-            "Embed thumbnail",
+            "Embed Thumbnail",
             "Container must support cover art"
         ),
         "metadata" => check!(
             embed_metadata,
-            "Embed metadata",
+            "Embed Metadata",
             "Writes supported metadata into the file"
         ),
         "subtitles" => check!(
             write_subtitles,
-            "Download subtitles",
+            "Download Subtitles",
             "Includes automatic subtitles when needed"
         ),
         "languages" => {
             changed = field(
                 ui,
-                "Subtitle languages",
+                "Subtitle Languages",
                 &mut s.subtitle_languages,
                 "yt-dlp --sub-langs pattern, e.g. en.*. Also used by Subtitles only preset.",
             )
         }
         "playlists" => check!(
             allow_playlists,
-            "Whole playlists",
+            "Whole Playlists",
             "Otherwise download only the linked/first item; popup can override"
         ),
         "sponsorblock" => check!(
             sponsorblock_remove,
-            "Remove sponsors",
+            "Remove Sponsors",
             "SponsorBlock; needs ffmpeg"
         ),
-        "chapters" => check!(split_chapters, "Separate chapter files", "Needs ffmpeg"),
+        "chapters" => check!(split_chapters, "Separate Chapter Files", "Needs ffmpeg"),
         "archive" => check!(
             skip_already_downloaded,
-            "Skip downloaded videos",
+            "Skip Downloaded Videos",
             "Use the app-owned yt-dlp download archive"
         ),
         "concurrency" => {
             changed = number(
                 ui,
-                "Simultaneous downloads",
+                "Simultaneous Downloads",
                 &mut s.max_concurrent_downloads,
                 1..=4,
                 "",
@@ -446,7 +649,7 @@ pub(super) fn render_row(
         "rate" => {
             changed = number(
                 ui,
-                "Speed limit",
+                "Speed Limit",
                 &mut s.rate_limit_kbps,
                 0..=102400,
                 " KB/s",
@@ -456,7 +659,7 @@ pub(super) fn render_row(
         "retries" => {
             changed = number(
                 ui,
-                "Auto-retry failures",
+                "Auto-Retry Failures",
                 &mut s.auto_retry_attempts,
                 0..=5,
                 " ×",
@@ -466,7 +669,7 @@ pub(super) fn render_row(
         "disk" => {
             changed = number(
                 ui,
-                "Pause new downloads below",
+                "Pause New Downloads Below",
                 &mut s.low_disk_threshold_mb,
                 0..=10240,
                 " MB free",
@@ -476,7 +679,7 @@ pub(super) fn render_row(
         "hook" => {
             changed = field(
                 ui,
-                "After each download, run",
+                "After Each Download, Run",
                 &mut s.post_download_command,
                 "Executable + arguments; no shell syntax. Placeholders: {file} {dir} {url} {title}",
             )
@@ -484,7 +687,7 @@ pub(super) fn render_row(
         "extra" => {
             changed = field(
                 ui,
-                "Extra yt-dlp arguments",
+                "Extra yt-dlp Arguments",
                 &mut s.extra_args,
                 "Passed after app arguments. Example: --limit-rate 10M --retries 5",
             )
@@ -516,7 +719,7 @@ pub(super) fn render_row(
                 (7, "Chromium"),
                 (8, "Custom"),
             ];
-            if choice(ui, "Cookies from browser", &mut index, &choices) {
+            if choice(ui, "Cookies From Browser", &mut index, &choices) {
                 s.cookies_from_browser = if index < 8 {
                     OPTIONS[index].0.into()
                 } else {
@@ -528,7 +731,7 @@ pub(super) fn render_row(
         "cookie-custom" => {
             changed = field(
                 ui,
-                "Custom browser cookies",
+                "Custom Browser Cookies",
                 &mut s.cookies_from_browser,
                 "Custom yt-dlp --cookies-from-browser value",
             )
@@ -573,7 +776,7 @@ pub(super) fn render_row(
         }
         "ytdlp-clear" => {
             let full = s.ytdlp_path.display().to_string();
-            if !full.is_empty() && ui.small_button("Clear custom path").clicked() {
+            if !full.is_empty() && ui.small_button("Clear Custom Path").clicked() {
                 s.ytdlp_path.clear();
                 changed = true;
                 out.relocalize = true;
@@ -586,7 +789,7 @@ pub(super) fn render_row(
                     egui::Button::new(if tools.update_checking {
                         "Checking…"
                     } else {
-                        "Check for updates"
+                        "Check for Updates"
                     }),
                 )
                 .clicked()
@@ -641,7 +844,7 @@ pub(super) fn render_row(
         }
         "ffmpeg-clear" => {
             let full = s.ffmpeg_path.display().to_string();
-            if !full.is_empty() && ui.small_button("Clear custom path").clicked() {
+            if !full.is_empty() && ui.small_button("Clear Custom Path").clicked() {
                 s.ffmpeg_path.clear();
                 changed = true;
                 out.relocalize = true;
@@ -650,7 +853,7 @@ pub(super) fn render_row(
         "watch-interval" => {
             changed = number(
                 ui,
-                "Check watched channels every",
+                "Check Watched Channels Every",
                 &mut s.watch_interval_mins,
                 0..=720,
                 " min",
@@ -658,13 +861,13 @@ pub(super) fn render_row(
             )
         }
         "watch-now" => {
-            if ui.button("Check watched channels now").clicked() {
+            if ui.button("Check Watched Channels Now").clicked() {
                 out.check_watch_now = true;
             }
         }
         "config" => {
             if ui
-                .button("Open config folder")
+                .button("Open Config Folder")
                 .on_hover_text("Settings, history and archive live here; no telemetry")
                 .clicked()
             {
@@ -673,7 +876,7 @@ pub(super) fn render_row(
         }
         "history" => {
             if ui
-                .button("Clear download history")
+                .button("Clear Download History")
                 .on_hover_text("Downloaded files and the download archive remain")
                 .clicked()
             {
@@ -681,12 +884,12 @@ pub(super) fn render_row(
             }
         }
         "export" => {
-            if ui.button("Export settings…").clicked() {
+            if ui.button("Export Settings…").clicked() {
                 out.export_settings = true;
             }
         }
         "import" => {
-            if ui.button("Import settings…").clicked() {
+            if ui.button("Import Settings…").clicked() {
                 out.import_settings = true;
             }
         }
@@ -701,7 +904,7 @@ pub(super) fn render_row(
         "reset" => {
             if *reset {
                 ui.horizontal(|ui| {
-                    if ui.button("Reset now").clicked() {
+                    if ui.button("Reset Now").clicked() {
                         out.reset_all = true;
                         *reset = false;
                     }
@@ -709,7 +912,7 @@ pub(super) fn render_row(
                         *reset = false;
                     }
                 });
-            } else if ui.button("Reset all settings…").clicked() {
+            } else if ui.button("Reset All Settings…").clicked() {
                 *reset = true;
             }
         }
@@ -842,7 +1045,7 @@ pub(super) fn collection(
             settings_layout::collection_range(page, remaining, capacity);
         }
         if constrained {
-            if ui.button("Add entry…").clicked() {
+            if ui.button("Add Entry…").clicked() {
                 ui.ctx().data_mut(|data| data.insert_temp(edit_key, true));
             }
             return;
@@ -851,7 +1054,7 @@ pub(super) fn collection(
     if section == 3 {
         choice(
             ui,
-            if constrained { "" } else { "Pinned quality" },
+            if constrained { "" } else { "Pinned Quality" },
             preset,
             &Preset::ALL.map(|v| (v, v.label())),
         );
@@ -862,7 +1065,7 @@ pub(super) fn collection(
             if constrained {
                 ""
             } else {
-                "Watched channel quality"
+                "Watched Channel Quality"
             },
             watch_preset,
             &Preset::ALL.map(|v| (v, v.label())),
@@ -946,7 +1149,7 @@ pub(super) fn collection(
             input.clear();
         }
     });
-    if constrained && (submitted || ui.button("Back to entries").clicked()) {
+    if constrained && (submitted || ui.button("Back to Entries").clicked()) {
         ui.ctx().data_mut(|data| data.insert_temp(edit_key, false));
     }
 }
@@ -1030,13 +1233,13 @@ fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
 // Full category names remain available as tooltips and accessible labels.
 fn rules_navigation(ui: &mut egui::Ui, section: &mut usize) {
     const SHORT: [&str; 7] = [
-        "Ignored domains",
-        "Auto-download",
-        "Allowed domains",
-        "Domain quality",
-        "Channel watcher",
-        "Ignored links",
-        "Watch schedule",
+        "Ignored Domains",
+        "Auto-Download",
+        "Allowed Domains",
+        "Domain Quality",
+        "Channel Watcher",
+        "Ignored Links",
+        "Watch Schedule",
     ];
     let width = ((ui.available_width() - ui.spacing().item_spacing.x) / 2.0).max(1.0);
     for pair in (0..SHORT.len()).step_by(2) {
@@ -1084,39 +1287,78 @@ pub(super) fn render(
     watch_preset: &mut Preset,
     operations: [Option<&mut ToolOperation>; 2],
 ) -> bool {
+    ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
     let mut close = false;
     let compact = ui.available_height() < 500.0;
+    #[cfg(test)]
+    let mut chrome = SettingsChrome::default();
     if !compact {
-        ui.push_id("settings-header", |ui| {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Settings").strong())
-                    .on_hover_text("Settings save automatically");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close = ui.button("Close").clicked();
+        let header = egui::Frame::NONE
+            .fill(WELL)
+            .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+            .corner_radius(RADIUS)
+            .inner_margin(8)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Settings").strong().size(20.0));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        close = ui.button("Close").clicked();
+                        ui.label(
+                            egui::RichText::new("Changes Save Automatically")
+                                .small()
+                                .color(TEXT_DIM),
+                        );
+                    });
+                });
+            });
+        #[cfg(test)]
+        {
+            chrome.header = header.response.rect;
+        }
+        #[cfg(not(test))]
+        let _ = header;
+    }
+    let tabs = egui::Frame::NONE
+        .fill(WELL)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(3)
+        .show(ui, |ui| {
+            ui.push_id("settings-tabs", |ui| {
+                let share =
+                    ((ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0).floor();
+                ui.horizontal(|ui| {
+                    for (index, label) in ["General", "Downloads", "Rules", "Tools"]
+                        .iter()
+                        .enumerate()
+                    {
+                        let selected = *tab == index;
+                        if ui
+                            .add_sized(
+                                [share, ui.spacing().interact_size.y],
+                                egui::Button::new(egui::RichText::new(*label).color(if selected {
+                                    TEXT_INVERSE
+                                } else {
+                                    TEXT
+                                }))
+                                .selected(selected)
+                                .truncate(),
+                            )
+                            .on_hover_text(*label)
+                            .clicked()
+                        {
+                            *tab = index;
+                        }
+                    }
                 });
             });
         });
+    #[cfg(test)]
+    {
+        chrome.tabs = tabs.response.rect;
     }
-    ui.push_id("settings-tabs", |ui| {
-        let share = (ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0;
-        ui.horizontal(|ui| {
-            for (index, label) in ["General", "Downloads", "Rules", "Tools"]
-                .iter()
-                .enumerate()
-            {
-                if ui
-                    .add_sized(
-                        [share, ui.spacing().interact_size.y],
-                        egui::Button::new(*label).selected(*tab == index).truncate(),
-                    )
-                    .on_hover_text(*label)
-                    .clicked()
-                {
-                    *tab = index;
-                }
-            }
-        });
-    });
+    #[cfg(not(test))]
+    let _ = tabs;
     for operation in operations.into_iter().flatten() {
         compact_progress(ui, operation);
     }
@@ -1124,28 +1366,40 @@ pub(super) fn render(
     sections[*tab] = sections[*tab].min(labels.len() - 1);
     let old_section = sections[*tab];
     if !compact || *tab == 2 {
-        ui.push_id("settings-section-navigation", |ui| {
-            if *tab == 2
-                && ui.available_height()
-                    >= 300.0 * (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0)
-            {
-                rules_navigation(ui, &mut sections[*tab]);
-            } else {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Section").color(TEXT_DIM));
-                    egui::ComboBox::from_id_salt("section")
-                        .selected_text(labels[sections[*tab]])
-                        .width((ui.available_width() - 16.0).max(1.0))
-                        .show_ui(ui, |ui| {
-                            for (index, label) in labels.iter().enumerate() {
-                                ui.radio_value(&mut sections[*tab], index, *label);
-                            }
+        let navigation = egui::Frame::NONE
+            .fill(WELL)
+            .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+            .corner_radius(RADIUS)
+            .inner_margin(if compact { 2 } else { 6 })
+            .show(ui, |ui| {
+                ui.push_id("settings-section-navigation", |ui| {
+                    if *tab == 2
+                        && ui.available_height()
+                            >= 300.0
+                                * (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0)
+                    {
+                        rules_navigation(ui, &mut sections[*tab]);
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.label("Section");
+                            let options: Vec<_> = labels
+                                .iter()
+                                .enumerate()
+                                .map(|(index, label)| (index, *label))
+                                .collect();
+                            paged_choice(ui, "Section", &mut sections[*tab], &options);
                         });
+                    }
                 });
-            }
-        });
+            });
+        #[cfg(test)]
+        {
+            chrome.section = navigation.response.rect;
+        }
+        #[cfg(not(test))]
+        let _ = navigation;
     }
-    let all = if *tab == 2 {
+    let all: Vec<_> = if *tab == 2 {
         rows(*tab, sections[*tab], s)
             .into_iter()
             .map(|row| (sections[*tab], row))
@@ -1160,8 +1414,31 @@ pub(super) fn render(
             .unwrap_or(0);
     }
     let scale = (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0);
-    let footer_height = ui.spacing().interact_size.y.max(26.0) + 6.0;
-    let body_height = (ui.available_height() - footer_height).max(1.0);
+    let footer_frame = egui::Frame::NONE
+        .fill(WELL)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::symmetric(8, 4));
+    let footer_control = (ui.text_style_height(&egui::TextStyle::Button)
+        + 2.0 * ui.spacing().button_padding.y)
+        .max(26.0);
+    let body_outer = (ui.available_height()
+        - footer_control
+        - footer_frame.total_margin().sum().y
+        - ui.spacing().item_spacing.y)
+        .max(1.0);
+    let padding = if compact || body_outer < 300.0 { 2 } else { 8 };
+    let body_frame = egui::Frame::NONE
+        .fill(CARD)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::symmetric(
+            padding,
+            if body_outer < 180.0 { 1 } else { padding },
+        ));
+    let margin = body_frame.total_margin().sum();
+    let body_height = (body_outer - margin.y).max(1.0);
+    let body_width = (ui.available_width() - margin.x).max(1.0);
     let focus_cache = ui.id().with(("settings-focus-rows", *tab));
     if old_section == sections[*tab] {
         if let Some(focused) = ui
@@ -1183,95 +1460,129 @@ pub(super) fn render(
             }
         }
     }
-    let mut rendered_rows: Vec<((usize, &'static str), egui::Rect)> = Vec::new();
     let heights: Vec<_> = all
         .iter()
-        .map(|(_, row)| {
-            row_height(row) * scale + 6.0 + ui.text_style_height(&egui::TextStyle::Body) + 4.0
+        .map(|(section, row)| {
+            (
+                *section,
+                effective_row_height(ui, row, body_width) * scale + 6.0,
+            )
         })
         .collect();
-    let plan = settings_layout::pages(&heights, body_height);
+    let heading = ui
+        .text_style_height(&egui::TextStyle::Body)
+        .max(ui.spacing().interact_size.y)
+        + ui.spacing().item_spacing.y;
+    let plan = settings_layout::grouped_pages(&heights, heading, body_height);
     anchors[*tab] = anchors[*tab].min(all.len().saturating_sub(1));
     let page = plan
         .iter()
         .position(|range| range.contains(&anchors[*tab]))
         .unwrap_or(0);
-    // Keep the focused/first-visible atomic row as the anchor as capacity changes.
     if let Some((section, _)) = all.get(anchors[*tab]) {
         sections[*tab] = *section;
     }
-    ui.push_id("settings-body", |ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), body_height),
-            egui::Layout::top_down(egui::Align::Min),
-            |ui| {
-                if *tab == 2 && sections[*tab] < 6 {
-                    ui.scope_builder(
-                        egui::UiBuilder::new().id(("yttraydl-settings-collection", sections[*tab])),
-                        |ui| {
-                            collection(
-                                ui,
-                                sections[*tab],
-                                &mut collection_pages[sections[*tab]],
-                                s,
-                                out,
-                                inputs,
-                                preset,
-                                watch_preset,
-                            )
-                        },
-                    );
-                } else {
-                    for index in plan[page].clone() {
-                        let (section, row) = all[index];
-                        if index == plan[page].start || all[index - 1].0 != section {
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(labels[section])
-                                        .strong()
-                                        .color(TEXT_DIM),
-                                );
-                                let (line, _) = ui.allocate_exact_size(
-                                    egui::vec2(ui.available_width().max(0.0), 1.0),
-                                    egui::Sense::hover(),
-                                );
-                                ui.painter().line_segment(
-                                    [line.left_center(), line.right_center()],
-                                    egui::Stroke::new(1.0_f32, HAIRLINE),
-                                );
-                            });
-                        }
-                        let rendered = ui.scope_builder(
-                            egui::UiBuilder::new().id((
-                                "yttraydl-settings-control",
-                                *tab,
-                                section,
-                                row,
-                            )),
+    let mut rendered_rows = Vec::new();
+    let card = body_frame.show(ui, |ui| {
+        ui.push_id("settings-body", |ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(body_width, body_height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_min_size(egui::vec2(body_width, body_height));
+                    #[cfg(test)]
+                    {
+                        chrome.inner = ui.max_rect();
+                    }
+                    if *tab == 2 && sections[*tab] < 6 {
+                        ui.scope_builder(
+                            egui::UiBuilder::new()
+                                .id(("yttraydl-settings-collection", sections[*tab])),
                             |ui| {
-                                render_row(ui, row, s, out, autostart, bin, tools, fetching, reset)
+                                collection(
+                                    ui,
+                                    sections[*tab],
+                                    &mut collection_pages[sections[*tab]],
+                                    s,
+                                    out,
+                                    inputs,
+                                    preset,
+                                    watch_preset,
+                                )
                             },
                         );
-                        rendered_rows.push(((section, row), rendered.response.rect));
-                        ui.add_space(6.0);
+                    } else {
+                        for index in plan[page].clone() {
+                            let (section, row) = all[index];
+                            if index == plan[page].start || all[index - 1].0 != section {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(labels[section]).strong().color(TEXT),
+                                    );
+                                    let (line, _) = ui.allocate_exact_size(
+                                        egui::vec2(ui.available_width().max(0.0), 1.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().line_segment(
+                                        [line.left_center(), line.right_center()],
+                                        egui::Stroke::new(1.0_f32, HAIRLINE),
+                                    );
+                                });
+                            }
+                            let rendered = ui.scope_builder(
+                                egui::UiBuilder::new().id((
+                                    "yttraydl-settings-control",
+                                    *tab,
+                                    section,
+                                    row,
+                                )),
+                                |ui| {
+                                    render_row(
+                                        ui, row, s, out, autostart, bin, tools, fetching, reset,
+                                    )
+                                },
+                            );
+                            rendered_rows.push(((section, row), rendered.response.rect));
+                            ui.add_space(6.0);
+                        }
                     }
-                }
-            },
-        );
-    });
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(focus_cache, rendered_rows));
-    ui.push_id("settings-page-navigation", |ui| {
-        ui.horizontal(|ui| {
-            if navigation_button(ui, page > 0, "◀", "Previous Page").clicked() {
-                anchors[*tab] = plan[page - 1].start;
-            }
-            ui.label(format!("Page {} of {}", page + 1, plan.len()));
-            if navigation_button(ui, page + 1 < plan.len(), "▶", "Next Page").clicked() {
-                anchors[*tab] = plan[page + 1].start;
-            }
+                },
+            )
         });
     });
+    #[cfg(test)]
+    {
+        chrome.card = card.response.rect;
+    }
+    #[cfg(not(test))]
+    let _ = card;
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(focus_cache, rendered_rows));
+    let footer = footer_frame.show(ui, |ui| {
+        ui.push_id("settings-page-navigation", |ui| {
+            ui.horizontal(|ui| {
+                if navigation_button(ui, page > 0, "Previous", "Previous Page").clicked() {
+                    anchors[*tab] = plan[page - 1].start;
+                }
+                let width = remaining_after_button(ui, "Next");
+                ui.add_sized(
+                    [width, footer_control],
+                    egui::Label::new(format!("Page {} of {}", page + 1, plan.len())).truncate(),
+                );
+                if navigation_button(ui, page + 1 < plan.len(), "Next", "Next Page").clicked() {
+                    anchors[*tab] = plan[page + 1].start;
+                }
+            })
+        });
+    });
+    #[cfg(test)]
+    {
+        chrome.footer = footer.response.rect;
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::new("settings-chrome"), chrome));
+    }
+    #[cfg(not(test))]
+    let _ = footer;
     close
 }
 

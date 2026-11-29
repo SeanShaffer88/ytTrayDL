@@ -1,6 +1,7 @@
 //! Settings-only pagination. Controls are rendered once, on their visible page.
 use std::ops::Range;
 
+#[cfg(test)]
 pub fn pages(heights: &[f32], budget: f32) -> Vec<Range<usize>> {
     let budget = budget.max(1.0);
     let mut result = Vec::new();
@@ -16,6 +17,31 @@ pub fn pages(heights: &[f32], budget: f32) -> Vec<Range<usize>> {
         used += height;
     }
     result.push(start..heights.len());
+    result
+}
+
+/// Pack atomic rows while charging a heading once per contiguous group and
+/// again when that group continues on a new page. No control renders to measure.
+pub fn grouped_pages(rows: &[(usize, f32)], heading: f32, budget: f32) -> Vec<Range<usize>> {
+    let mut result = Vec::new();
+    let mut start = 0;
+    let mut used = 0.0;
+    for (index, (group, height)) in rows.iter().enumerate() {
+        let mut cost = height.max(1.0)
+            + if index == start || rows[index - 1].0 != *group {
+                heading
+            } else {
+                0.0
+            };
+        if index > start && used + cost > budget.max(1.0) {
+            result.push(start..index);
+            start = index;
+            used = 0.0;
+            cost = height.max(1.0) + heading;
+        }
+        used += cost;
+    }
+    result.push(start..rows.len());
     result
 }
 
@@ -43,6 +69,16 @@ mod tests {
                 .iter()
                 .all(|r| heights[r.clone()].iter().sum::<f32>() <= budget));
         }
+    }
+    #[test]
+    fn grouped_pages_share_heading_space_and_repeat_it_after_a_page_break() {
+        let rows = [(0, 30.0), (0, 30.0), (1, 30.0), (1, 30.0)];
+        assert_eq!(grouped_pages(&rows, 20.0, 100.0), vec![0..2, 2..4]);
+        assert_eq!(grouped_pages(&rows, 20.0, 160.0), vec![0..4]);
+        assert_eq!(
+            grouped_pages(&rows, 20.0, 60.0),
+            vec![0..1, 1..2, 2..3, 3..4]
+        );
     }
     #[test]
     fn collection_pagination_clamps_after_delete_and_resize_without_missing_items() {

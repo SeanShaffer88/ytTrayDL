@@ -1,0 +1,372 @@
+//! Exercise the actual main widgets without clipboard access or download I/O.
+use super::*;
+
+struct Draw {
+    controls: MainControls,
+    body: egui::Rect,
+    used: egui::Rect,
+    labels: Vec<(String, egui::Rect)>,
+}
+
+struct Harness {
+    ctx: egui::Context,
+    input: MainInput,
+    monitoring: bool,
+    auto: bool,
+}
+
+impl Harness {
+    fn new(text: &str) -> Self {
+        let ctx = egui::Context::default();
+        super::super::apply_theme(&ctx);
+        ctx.enable_accesskit();
+        let mut input = MainInput::default();
+        input.append_paste(text);
+        Self {
+            ctx,
+            input,
+            monitoring: false,
+            auto: false,
+        }
+    }
+
+    fn draw(&mut self, size: egui::Vec2, events: Vec<egui::Event>) -> Draw {
+        let mut observed = None;
+        let output = self.ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        let full = ui.max_rect();
+                        let (body, _) = main_regions(full);
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(body)
+                                .layout(egui::Layout::top_down(egui::Align::Min)),
+                        );
+                        child.set_clip_rect(body);
+                        let controls = main_controls(
+                            &mut child,
+                            &mut self.input,
+                            &mut self.monitoring,
+                            &mut self.auto,
+                            "Media tools need attention — Open Settings",
+                            "Best video + audio",
+                        );
+                        observed = Some((controls, body, child.min_rect()));
+                    });
+            },
+        );
+        let labels = output
+            .platform_output
+            .accesskit_update
+            .unwrap()
+            .nodes
+            .into_iter()
+            .filter_map(|(_, node)| {
+                let label = node.label().or_else(|| node.value())?.to_owned();
+                let r = node.bounds()?;
+                Some((
+                    label,
+                    egui::Rect::from_min_max(
+                        egui::pos2(r.x0 as f32, r.y0 as f32),
+                        egui::pos2(r.x1 as f32, r.y1 as f32),
+                    ),
+                ))
+            })
+            .collect();
+        let (controls, body, used) = observed.unwrap();
+        Draw {
+            controls,
+            body,
+            used,
+            labels,
+        }
+    }
+
+    fn focus_editor(&mut self) {
+        let size = egui::vec2(600.0, 450.0);
+        self.draw(size, Vec::new());
+        let pos = self.draw(size, Vec::new()).controls.editor_rect.center();
+        self.draw(
+            size,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        let result = self.draw(
+            size,
+            vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        assert_eq!(
+            self.ctx.memory(|memory| memory.focused()),
+            Some(result.controls.input.id)
+        );
+    }
+}
+
+fn enter(modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
+}
+
+#[test]
+fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
+    for size in [egui::vec2(600.0, 450.0), egui::vec2(480.0, 420.0)] {
+        for dpi in [1.0, 1.25, 1.5, 2.0] {
+            for text in [
+                String::new(),
+                "https://example.invalid/a\ninvalid line\nhttps://example.invalid/b".into(),
+                (0..100)
+                    .map(|i| format!("https://example.invalid/{i}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ] {
+                let mut fixture = Harness::new(&text);
+                fixture.ctx.set_pixels_per_point(dpi);
+                fixture.draw(size, Vec::new());
+                let drawn = fixture.draw(size, Vec::new());
+                assert!(
+                    drawn.body.expand(0.5).contains_rect(drawn.used),
+                    "size={size:?} dpi={dpi}: {:?} outside {:?}",
+                    drawn.used,
+                    drawn.body
+                );
+                assert!(drawn.body.contains_rect(drawn.controls.editor_rect));
+                if text.lines().count() <= 3 {
+                    assert!(drawn.controls.input.rect.height()>=0.9*drawn.controls.editor_rect.height(),
+                        "Editable box must fill its reserved viewport: input={:?}, viewport={:?}, size={size:?}, dpi={dpi}",drawn.controls.input.rect,drawn.controls.editor_rect);
+                }
+
+                let line = fixture.ctx.style().text_styles[&egui::TextStyle::Body].size;
+                assert!(drawn.controls.editor_rect.height() >= 3.0 * line);
+                assert!(drawn.body.contains_rect(drawn.controls.queue_button.rect));
+                assert!(drawn.body.contains_rect(drawn.controls.review_button.rect));
+                assert_eq!(drawn.controls.buttons.len(), 6);
+                for (_, response) in &drawn.controls.buttons {
+                    assert!(drawn.body.contains_rect(response.rect));
+                    assert!(response.rect.height() >= 30.0);
+                }
+                for pair in drawn.controls.buttons.windows(2) {
+                    assert!(!pair[0].1.rect.intersects(pair[1].1.rect));
+                }
+                for label in ["Paste", "Clear", "Undo Clear"] {
+                    let (_, rect) = drawn.labels.iter().find(|(name, _)| name == label).unwrap();
+                    assert!(
+                        drawn.body.contains_rect(*rect),
+                        "Toolbar button {label} clipped"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn plain_enter_inserts_a_newline_but_ctrl_enter_requests_one_batch() {
+    let size = egui::vec2(600.0, 450.0);
+    let mut fixture = Harness::new("https://example.invalid/a");
+    fixture.focus_editor();
+    let before = fixture.input.text.clone();
+    let result = fixture.draw(egui::vec2(600.0, 450.0), vec![enter(egui::Modifiers::NONE)]);
+    assert!(!result.controls.queue && !result.controls.review);
+    assert_eq!(fixture.input.text.len(), before.len() + 1);
+    assert!(fixture.input.text.contains('\n'));
+    let before_submit = fixture.input.text.clone();
+    let result = fixture.draw(egui::vec2(600.0, 450.0), vec![enter(egui::Modifiers::CTRL)]);
+    assert!(result.controls.queue && !result.controls.review);
+    assert_eq!(
+        fixture.input.text, before_submit,
+        "Ctrl+Enter must not add a newline or clear unaccepted text"
+    );
+    assert!(
+        !fixture
+            .draw(egui::vec2(600.0, 450.0), Vec::new())
+            .controls
+            .queue
+    );
+    fixture.focus_editor();
+    let drawn = fixture.draw(size, Vec::new());
+    drawn.controls.buttons[0].1.request_focus();
+    assert_eq!(
+        fixture.ctx.memory(|memory| memory.focused()),
+        Some(drawn.controls.buttons[0].1.id)
+    );
+    assert!(
+        !fixture
+            .draw(size, vec![enter(egui::Modifiers::CTRL)])
+            .controls
+            .queue,
+        "Ctrl+Enter while a feature button is focused must not submit the editor"
+    );
+}
+
+#[test]
+fn actual_paste_event_updates_preview_without_queue_or_popup_intent() {
+    let mut fixture = Harness::new("");
+    fixture.focus_editor();
+    let text =
+        "https://example.invalid/a\nhttps://example.invalid/b\nhttps://example.invalid/a\nfix this";
+    let result = fixture.draw(
+        egui::vec2(600.0, 450.0),
+        vec![egui::Event::Paste(text.into())],
+    );
+    assert!(!result.controls.queue && !result.controls.review);
+    assert_eq!(fixture.input.text, text);
+    let parsed = fixture.input.preview.as_ref().unwrap();
+    assert_eq!(parsed.urls.len(), 2);
+    assert_eq!(parsed.duplicate_count, 1);
+    assert_eq!(parsed.remaining_text, "fix this");
+}
+
+#[test]
+fn current_default_quality_remains_visible_during_invalid_duplicate_and_feedback_states() {
+    for text in [
+        "",
+        "invalid line",
+        "https://example.invalid/a\nhttps://example.invalid/a",
+    ] {
+        for feedback in [None, Some("Queued 1 link; invalid text remains".to_owned())] {
+            let mut fixture = Harness::new(text);
+            fixture.input.feedback = feedback;
+            fixture.draw(egui::vec2(480.0, 420.0), Vec::new());
+            let drawn = fixture.draw(egui::vec2(480.0, 420.0), Vec::new());
+            let (_, rect) = drawn.labels.iter().find(|(label, _)| label.contains("Best video + audio"))
+                .expect("The current default quality must remain visible beside changing input feedback");
+            assert!(drawn.body.contains_rect(*rect));
+        }
+    }
+}
+
+#[test]
+fn queue_requires_valid_input_and_editor_focus_for_the_keyboard_shortcut() {
+    let size = egui::vec2(480.0, 420.0);
+    for text in ["", "fix this invalid line"] {
+        let mut fixture = Harness::new(text);
+        fixture.focus_editor();
+        let result = fixture.draw(size, vec![enter(egui::Modifiers::CTRL)]);
+        assert!(!result.controls.queue && !result.controls.review);
+        assert!(!result.controls.queue_button.enabled());
+        assert!(!result.controls.review_button.enabled());
+    }
+    let mut fixture = Harness::new("https://example.invalid/a");
+    fixture.draw(size, Vec::new());
+    assert!(
+        !fixture
+            .draw(size, vec![enter(egui::Modifiers::CTRL)])
+            .controls
+            .queue
+    );
+}
+
+#[test]
+fn oversized_actual_egui_paste_keeps_existing_focused_text_and_never_submits() {
+    let max = yttraydl::url_detect::MAX_BATCH_BYTES;
+    for pasted in ["é".repeat(max), "x".repeat(max - 8)] {
+        let mut fixture = Harness::new("https://example.invalid/keep-me");
+        fixture.focus_editor();
+        let before = fixture.input.text.clone();
+        let result = fixture.draw(egui::vec2(480.0, 420.0), vec![egui::Event::Paste(pasted)]);
+        assert_eq!(
+            fixture.input.text, before,
+            "Reject the whole oversized paste, without truncation or losing the previous draft"
+        );
+        assert!(!result.controls.queue && !result.controls.review);
+        assert_eq!(fixture.input.preview.as_ref().unwrap().urls.len(), 1);
+        assert!(fixture.input.feedback.is_some());
+    }
+}
+
+#[test]
+fn rejected_paste_atomically_restores_draft_and_preview_for_the_entire_input_frame() {
+    let mut fixture = Harness::new("https://example.invalid/keep-me");
+    fixture.focus_editor();
+    let before = fixture.input.text.clone();
+    let result = fixture.draw(
+        egui::vec2(480.0, 420.0),
+        vec![
+            egui::Event::Paste("x".repeat(yttraydl::url_detect::MAX_BATCH_BYTES + 1)),
+            egui::Event::Text("x".into()),
+        ],
+    );
+    assert_eq!(fixture.input.text, before);
+    assert_eq!(
+        fixture.input.preview,
+        yttraydl::url_detect::parse_batch_input(&fixture.input.text)
+    );
+    assert!(!result.controls.queue && !result.controls.review);
+    assert!(fixture.input.feedback.is_some());
+}
+
+#[test]
+fn rejected_paste_and_ctrl_enter_in_one_frame_cannot_submit_the_previous_draft() {
+    let mut fixture = Harness::new("https://example.invalid/do-not-submit-old-draft");
+    fixture.focus_editor();
+    let before = fixture.input.text.clone();
+    let result = fixture.draw(
+        egui::vec2(480.0, 420.0),
+        vec![
+            egui::Event::Paste("x".repeat(yttraydl::url_detect::MAX_BATCH_BYTES + 1)),
+            enter(egui::Modifiers::CTRL),
+        ],
+    );
+    assert_eq!(fixture.input.text, before);
+    assert!(
+        !result.controls.queue && !result.controls.review,
+        "A rejected paste must not cause Ctrl+Enter to queue stale previous input"
+    );
+    assert!(fixture.input.feedback.is_some());
+}
+
+#[test]
+fn append_and_undo_clear_preserve_drafts_and_limit_errors_never_replace_text() {
+    let mut input = MainInput::default();
+    input.append_paste("https://example.invalid/a");
+    input.append_paste("https://example.invalid/b");
+    assert_eq!(
+        input.text,
+        "https://example.invalid/a\nhttps://example.invalid/b"
+    );
+    let original = input.text.clone();
+    input.append_paste(&"x".repeat(yttraydl::url_detect::MAX_BATCH_BYTES));
+    assert_eq!(input.text, original);
+    assert!(input.feedback.is_some());
+    input.clear();
+    assert!(input.text.is_empty() && input.can_undo_clear());
+    input.undo_clear();
+    assert_eq!(input.text, original);
+    assert!(!input.can_undo_clear());
+    input.clear();
+    input.append_paste("new draft");
+    input.undo_clear();
+    assert_eq!(
+        input.text, "new draft",
+        "Undo must not overwrite subsequent typing"
+    );
+    input.accepted(String::new(), "Queued with defaults".into());
+    assert!(
+        !input.can_undo_clear(),
+        "Successful admission must discard the stale cleared URLs"
+    );
+}

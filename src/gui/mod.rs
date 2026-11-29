@@ -10,6 +10,8 @@ mod dialogs;
 #[cfg(feature = "field-validation")]
 mod field_metrics;
 mod gui_windows;
+mod main_input;
+use main_input::MainInput;
 mod player_window;
 mod settings_layout;
 mod tags_window;
@@ -575,7 +577,7 @@ pub struct App {
     /// The low-disk toast has fired for the current low spell.
     disk_warned: bool,
     pub reset_armed: bool,
-    manual_url: String,
+    manual_input: MainInput,
     first_frame: bool,
     open_panel_on_start: bool,
     /// Frame counter + last heartbeat time for the tray
@@ -810,7 +812,7 @@ impl App {
             had_active_downloads: false,
             disk_warned: false,
             reset_armed: false,
-            manual_url: String::new(),
+            manual_input: MainInput::default(),
             first_frame: true,
             open_panel_on_start: show_on_launch,
             frames: 0,

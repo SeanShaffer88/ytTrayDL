@@ -548,20 +548,20 @@ fn constrained_collection_editor_pages_are_reachable_and_preserve_drafts() {
         ] {
             let mut fixture = CollectionHarness::with_layout(section, size, scale);
             let before = fixture.drafts.clone();
-            fixture.click("Add entry…");
+            fixture.click("Add Entry…");
             assert!(fixture
                 .buttons
                 .iter()
-                .any(|(name, _)| name == "Back to entries"));
+                .any(|(name, _)| name == "Back to Entries"));
             assert!(
                 egui::Rect::from_min_size(egui::Pos2::ZERO, size)
                     .contains_rect(fixture.content_bounds),
                 "Constrained editor section={section} scale={scale}: {:?} outside {size:?}",
                 fixture.content_bounds
             );
-            fixture.click("Back to entries");
+            fixture.click("Back to Entries");
             assert_eq!(fixture.drafts, before);
-            fixture.click("Add entry…");
+            fixture.click("Add Entry…");
             fixture.drafts[section] = if section == 4 {
                 "https://zzzz-final.example/channel"
             } else {
@@ -571,7 +571,7 @@ fn constrained_collection_editor_pages_are_reachable_and_preserve_drafts() {
             fixture.draw(Vec::new());
             fixture.click(if section == 4 { "Watch" } else { "Add" });
             assert!(fixture.drafts[section].is_empty());
-            assert!(fixture.buttons.iter().any(|(name, _)| name == "Add entry…"));
+            assert!(fixture.buttons.iter().any(|(name, _)| name == "Add Entry…"));
             for (index, draft) in fixture.drafts.iter().enumerate() {
                 if index != section {
                     assert_eq!(draft, &before[index]);
@@ -986,3 +986,6 @@ fn rules_radio_buttons_select_each_category_without_mutating_settings() {
         assert_eq!(selected, expected);
     }
 }
+
+#[path = "settings_polish_tests.rs"]
+mod polish_tests;

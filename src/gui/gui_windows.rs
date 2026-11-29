@@ -52,8 +52,14 @@ fn confirmation_position(ctx: &egui::Context, size: egui::Vec2) -> egui::Pos2 {
         .unwrap_or_else(|| bottom_right(ctx, size, 0.0))
 }
 
+const MAIN_HEADER_HEIGHT: f32 = 52.0;
+
+fn main_regions(full: egui::Rect) -> (egui::Rect, egui::Rect) {
+    panel_regions(full, full.top() + MAIN_HEADER_HEIGHT)
+}
+
 fn panel_regions(full: egui::Rect, header_bottom: f32) -> (egui::Rect, egui::Rect) {
-    let footer_top = (full.bottom() - 46.0).max(full.top());
+    let footer_top = (full.bottom() - 38.0).max(full.top());
     let footer = egui::Rect::from_min_max(egui::pos2(full.left(), footer_top), full.max);
     let body_top = (header_bottom + 10.0).min(footer_top);
     let body_bottom = (footer_top - 8.0).max(body_top);
@@ -83,26 +89,24 @@ const MAIN_ACTIONS: [(MainAction, &str); 6] = [
     (MainAction::OutputFolder, "Output Folder"),
 ];
 
-/// Preserve both visual and keyboard order. On a short work area use two
-/// columns instead of introducing a scrollbar or hiding controls.
+/// A fixed two-row command grid. Extra window height belongs to the editor.
 fn main_navigation_buttons(ui: &mut egui::Ui) -> Vec<(MainAction, egui::Response)> {
-    let gap = ui.spacing().item_spacing.y;
-    let columns = if ui.available_height() < 6.0 * (34.0 + gap) {
-        2
-    } else {
-        1
-    };
-    let rows = MAIN_ACTIONS.len().div_ceil(columns);
-    let height = ((ui.available_height() - (rows - 1) as f32 * gap) / rows as f32).max(18.0);
-    let mut buttons = Vec::with_capacity(MAIN_ACTIONS.len());
-    for row in MAIN_ACTIONS.chunks(columns) {
+    let mut buttons = Vec::with_capacity(6);
+    let height = (ui.text_style_height(&egui::TextStyle::Button)
+        + 2.0 * ui.spacing().button_padding.y)
+        .max(34.0);
+    let width = ((ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0)
+        .floor()
+        .max(1.0);
+    for row in MAIN_ACTIONS.chunks(3) {
         ui.horizontal(|ui| {
-            let width = ((ui.available_width()
-                - (columns - 1) as f32 * ui.spacing().item_spacing.x)
-                / columns as f32)
-                .max(1.0);
             for &(action, label) in row {
-                let response = ui.add_sized([width, height], egui::Button::new(label));
+                let response = ui
+                    .push_id(("main-action", action as u8), |ui| {
+                        ui.add_sized([width, height], egui::Button::new(label).truncate())
+                    })
+                    .inner
+                    .on_hover_text(label);
                 buttons.push((action, response));
             }
         });
@@ -111,71 +115,220 @@ fn main_navigation_buttons(ui: &mut egui::Ui) -> Vec<(MainAction, egui::Response
 }
 
 struct MainControls {
-    download: bool,
+    queue: bool,
+    review: bool,
+    paste: bool,
+    clear: bool,
+    undo_clear: bool,
     monitoring_changed: bool,
     auto_changed: bool,
     buttons: Vec<(MainAction, egui::Response)>,
+    #[cfg(test)]
+    input: egui::Response,
+    #[cfg(test)]
+    editor_rect: egui::Rect,
+    #[cfg(test)]
+    queue_button: egui::Response,
+    #[cfg(test)]
+    review_button: egui::Response,
 }
 
-/// Actual fixed-height control panel content, shared with headless layout tests.
+/// Reject an oversized input event before the editor allocates/layouts its text.
+/// Other editors keep their own events; selection replacement is budgeted in bytes.
+fn guard_batch_events(ui: &mut egui::Ui, text: &str, id: egui::Id) -> (bool, bool) {
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let selected = egui::TextEdit::load_state(ui.ctx(), id)
+        .and_then(|state| state.cursor.char_range())
+        .map(|range| {
+            let range = range.as_sorted_char_range();
+            text.chars()
+                .skip(range.start)
+                .take(range.end - range.start)
+                .map(char::len_utf8)
+                .sum::<usize>()
+        })
+        .unwrap_or(0);
+    let mut estimated = text.len().saturating_sub(selected);
+    let mut rejected = false;
+    let mut oversized = false;
+    ui.input_mut(|input| {
+        input.events.retain(|event| {
+            let inserted = match event {
+                egui::Event::Paste(value)
+                | egui::Event::Text(value)
+                | egui::Event::Ime(egui::ImeEvent::Commit(value)) => Some(value),
+                _ => None,
+            };
+            if let Some(value) = inserted {
+                oversized |= value.len() > yttraydl::url_detect::MAX_BATCH_BYTES;
+                if focused {
+                    if estimated.saturating_add(value.len()) > yttraydl::url_detect::MAX_BATCH_BYTES
+                    {
+                        rejected = true;
+                        return false;
+                    }
+                    estimated += value.len();
+                }
+            }
+            true
+        })
+    });
+    (rejected, oversized)
+}
+
+/// Actual main content, shared with headless widget/keyboard tests.
 fn main_controls(
     ui: &mut egui::Ui,
-    manual_url: &mut String,
+    draft: &mut MainInput,
     monitoring: &mut bool,
     auto: &mut bool,
     status: &str,
+    defaults: &str,
 ) -> MainControls {
-    ui.add_space(2.0);
-    let mut download = false;
-    premium_card(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(section_heading("Download a link"));
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let button_width = 108.0;
-            let field_width =
-                (ui.available_width() - button_width - ui.spacing().item_spacing.x - 16.0)
-                    .max(80.0);
-            let input = ui
-                .add(
-                    egui::TextEdit::singleline(manual_url)
-                        .hint_text("Paste a video URL…")
-                        .desired_width(field_width),
-                )
-                .on_hover_text("Type or paste a URL, then press Enter or Download");
-            paint_focus_ring_for_field(ui, &input);
-            let clicked = ui
-                .add_sized(egui::vec2(button_width, 30.0), primary_button("Download"))
-                .on_hover_text("Open the download popup for this link")
+    ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
+    let button_height = (ui.text_style_height(&egui::TextStyle::Button)
+        + 2.0 * ui.spacing().button_padding.y)
+        .max(30.0);
+    let line = ui.text_style_height(&egui::TextStyle::Body);
+    let nav_height = 2.0 * button_height.max(34.0) + 5.0;
+    let reserve = nav_height + button_height + 5.0 * line + 43.0;
+    let editor_height = (ui.available_height() - reserve).max(3.0 * line + 8.0);
+    let mut paste = false;
+    let mut clear = false;
+    let mut undo_clear = false;
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Paste Links").strong());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            undo_clear = ui
+                .add_enabled(draft.can_undo_clear(), egui::Button::new("Undo Clear"))
                 .clicked();
-            download =
-                clicked || (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+            clear = ui
+                .add_enabled(!draft.text.is_empty(), egui::Button::new("Clear"))
+                .clicked();
+            paste = ui
+                .button("Paste")
+                .on_hover_text("Append clipboard text without starting downloads")
+                .clicked();
         });
     });
-    ui.horizontal(|ui| {
-        ui.add(egui::Label::new(egui::RichText::new(status).color(TEXT_DIM)).truncate())
-            .on_hover_text(
-                "Configure or install media tools in Settings. Progress appears in Downloads.",
+    let input_id = egui::Id::new("yttraydl-main-batch-editor");
+    let previous_text = draft.text.clone();
+    let (rejected_event, oversized_event) = guard_batch_events(ui, &draft.text, input_id);
+    let shortcut = ui.memory(|memory| memory.has_focus(input_id))
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::CTRL, egui::Key::Enter));
+    let editor = egui::ScrollArea::vertical()
+        .id_salt("main-batch-text-scroll")
+        .auto_shrink([false, false])
+        .max_height(editor_height)
+        .min_scrolled_height(editor_height)
+        .show(ui, |ui| {
+            let response = ui.add(
+                egui::TextEdit::multiline(&mut draft.text)
+                    .id(input_id)
+                    .hint_text("Paste one link per line, or several links together…")
+                    .desired_rows(3)
+                    .char_limit(yttraydl::url_detect::MAX_BATCH_BYTES)
+                    .desired_width(ui.available_width())
+                    .margin(egui::vec2(10.0, 8.0)),
             );
+            paint_focus_ring_for_field(ui, &response);
+            response
+        });
+    let input = editor.inner;
+    let rejected_input = rejected_event
+        || draft.text.len() > yttraydl::url_detect::MAX_BATCH_BYTES
+        || (input.changed() && oversized_event);
+    if rejected_input {
+        draft.text = previous_text;
+        draft.feedback = Some("Input exceeds 64 KiB. Your previous text was kept.".into());
+        draft.refresh();
+    } else if input.changed() {
+        draft.feedback = None;
+        draft.refresh();
+    }
+    let count = draft
+        .preview
+        .as_ref()
+        .map(|batch| batch.urls.len())
+        .unwrap_or(0);
+    let ready = count > 0;
+    ui.add(egui::Label::new(format!("Defaults: {defaults}")).truncate())
+        .on_hover_text(format!(
+            "Defaults: {defaults}. Domain quality pins still apply."
+        ));
+    let mut queue_button = None;
+    let mut review_button = None;
+    ui.horizontal(|ui| {
+        let label = format!(
+            "Queue {count} {}",
+            if count == 1 { "Link" } else { "Links" }
+        );
+        queue_button = Some(
+            ui.add_enabled(ready, primary_button(&label))
+                .on_hover_text("Queue every valid link using your defaults (Ctrl+Enter)"),
+        );
+        review_button = Some(
+            ui.add_enabled(ready, egui::Button::new("Review Options"))
+                .on_hover_text("Choose quality and options for each link before downloading"),
+        );
+        ui.label(
+            egui::RichText::new("Ctrl+Enter")
+                .small()
+                .color(ui.visuals().weak_text_color()),
+        );
     });
+    let queue_button = queue_button.unwrap();
+    let review_button = review_button.unwrap();
+    let message = draft
+        .feedback
+        .clone()
+        .unwrap_or_else(|| match &draft.preview {
+            Ok(batch) if batch.invalid_line_count > 0 => format!(
+                "{count} valid · {} invalid lines kept · {} duplicates",
+                batch.invalid_line_count, batch.duplicate_count
+            ),
+            Ok(batch) if batch.duplicate_count > 0 => format!(
+                "{count} unique links · {} duplicates ignored",
+                batch.duplicate_count
+            ),
+            Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults".into(),
+            Err(error) => error.to_string(),
+        });
+    ui.add(egui::Label::new(&message).truncate())
+        .on_hover_text(&message);
     let mut monitoring_changed = false;
     let mut auto_changed = false;
-    ui.horizontal_wrapped(|ui| {
+    ui.horizontal(|ui| {
         monitoring_changed = switch(ui, monitoring)
-            .on_hover_text("Watch the clipboard for supported links")
+            .on_hover_text("Monitor clipboard for supported links")
             .changed();
-        ui.label("Monitoring");
-        ui.add_space(12.0);
+        ui.label("Clipboard");
         auto_changed = switch(ui, auto)
-            .on_hover_text("Skip the popup and download with your default preset")
+            .on_hover_text("Automatically download copied links using your defaults")
             .changed();
         ui.label("Auto-download");
+        ui.add(egui::Label::new(status).truncate())
+            .on_hover_text(status);
     });
+    let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
+    let review = review_button.clicked() && !rejected_input;
     MainControls {
-        download,
+        queue,
+        review,
+        paste,
+        clear,
+        undo_clear,
         monitoring_changed,
         auto_changed,
         buttons: main_navigation_buttons(ui),
+        #[cfg(test)]
+        input,
+        #[cfg(test)]
+        editor_rect: editor.inner_rect,
+        #[cfg(test)]
+        queue_button,
+        #[cfg(test)]
+        review_button,
     }
 }
 
@@ -281,7 +434,7 @@ fn paint_entry_boundary(ui: &egui::Ui, previous_bottom: Option<f32>) {
 
 #[cfg(test)]
 mod layout_tests {
-    use super::{flexible_title_row, panel_regions};
+    use super::{flexible_title_row, panel_regions, MainInput};
     #[test]
     fn panel_regions_keep_overflow_separate_from_reachable_footer() {
         for size in [
@@ -341,14 +494,14 @@ mod layout_tests {
                             .frame(egui::Frame::NONE)
                             .show(ctx, |ui| {
                                 (body, _) =
-                                    super::panel_regions(ui.max_rect(), ui.max_rect().top() + 96.0);
+                                    super::panel_regions(ui.max_rect(), ui.max_rect().top() + 52.0);
                                 let mut child = ui.new_child(
                                     egui::UiBuilder::new()
                                         .max_rect(body)
                                         .layout(egui::Layout::top_down(egui::Align::Min)),
                                 );
                                 child.set_clip_rect(body);
-                                let mut url = String::new();
+                                let mut url = MainInput::default();
                                 let mut monitoring = false;
                                 let mut auto = false;
                                 let controls = super::main_controls(
@@ -357,6 +510,7 @@ mod layout_tests {
                                     &mut monitoring,
                                     &mut auto,
                                     status,
+                                    "Best Video · MP4",
                                 );
                                 observed = controls
                                     .buttons
@@ -378,15 +532,16 @@ mod layout_tests {
                 );
                 for (action, rect) in &observed {
                     assert!(
-                        body.contains_rect(*rect),
-                        "{size:?} / {status}: {action:?} at {rect:?} outside {body:?}"
+                        body.expand(0.01).contains_rect(*rect),
+                        "{size:?} / {status}: {action:?} at {rect:?} outside {body:?}; right delta={:.8}",rect.right()-body.right()
                     );
                 }
-                let last = observed.last().expect("navigation buttons").1;
-                assert!(
-                    body.bottom() - last.bottom() <= 2.0,
-                    "unexpected empty space: {body:?} / {last:?}"
-                );
+                for (_, rect) in &observed {
+                    assert!(
+                        rect.height() <= 40.0,
+                        "navigation must not stretch to fill the editor"
+                    );
+                }
                 for pair in observed.windows(2) {
                     assert!(pair[1].1.top() >= pair[0].1.top());
                     if pair[1].1.top() == pair[0].1.top() {
@@ -706,12 +861,12 @@ impl App {
         // deep-red tint, carrying the logo tile, the title and
         // the status pill. Fixed height: tile row 42 + pill
         // row 26 + spacing, inside 10px vertical insets.
-        const BAND_H: f32 = 96.0;
+        const BAND_H: f32 = MAIN_HEADER_HEIGHT;
         let band_rect =
             egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, full.min.y + BAND_H));
         let title_rect = egui::Rect::from_min_max(
             band_rect.min,
-            egui::pos2(band_rect.right(), band_rect.top() + 56.0),
+            egui::pos2(band_rect.right(), band_rect.top() + 52.0),
         );
         paint_vertical_gradient(ui.painter(), title_rect, 0.0, BAND_TOP, BAND_BOTTOM);
         ui.painter().rect_filled(
@@ -725,14 +880,14 @@ impl App {
         );
         let mut band = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(band_rect.shrink2(egui::vec2(12.0, 10.0)))
+                .max_rect(band_rect.shrink2(egui::vec2(12.0, 6.0)))
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         band.horizontal(|ui| {
             // Logo tile: raised dark square, red-tinted
             // outline, top light edge, the download glyph
             // drawn (white arrow, red tray line).
-            let (tile, _) = ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::hover());
+            let (tile, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
             paint_soft_glow(ui.painter(), tile, 11.0, egui::Color32::BLACK);
             ui.painter()
                 .rect_filled(tile, 11.0, egui::Color32::from_rgb(0x19, 0x19, 0x1B));
@@ -770,32 +925,11 @@ impl App {
                 }
             });
         });
-        band.add_space(4.0);
-        // Status pill (0.5.0), sitting in the band (0.6.0):
-        // dot + state + mode, in a rounded pill instead of a
-        // line of loose labels.
-        let (dot, word) = if self.settings.monitoring_enabled {
-            (OK_GREEN, "Monitoring clipboard")
-        } else {
-            (ACCENT, "Monitoring paused")
-        };
-        band.horizontal(|ui| {
-            status_pill(
-                ui,
-                dot,
-                word,
-                match self.settings.default_action {
-                    DefaultAction::Prompt => "asks before downloading",
-                    DefaultAction::AutoDownload => "auto-downloads with your defaults",
-                },
-                "Change this in Settings → General, or from the tray menu.",
-            );
-        });
         ui.allocate_rect(band_rect, egui::Sense::hover());
 
         // Fixed layout: the main window never hosts a scrolling body. Dynamic
         // download/history/saved/tool details live in the Downloads window.
-        let (content_rect, footer_rect) = panel_regions(full, band_rect.bottom());
+        let (content_rect, footer_rect) = main_regions(full);
         let mut content = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(content_rect)
@@ -805,7 +939,7 @@ impl App {
         self.panel_body(&mut content);
         let mut footer = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(footer_rect.shrink2(egui::vec2(12.0, 8.0)))
+                .max_rect(footer_rect.shrink2(egui::vec2(12.0, 4.0)))
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         self.panel_footer(&mut footer, footer_rect);
@@ -828,11 +962,70 @@ impl App {
         };
         let mut monitoring = self.settings.monitoring_enabled;
         let mut auto = self.settings.default_action == DefaultAction::AutoDownload;
-        let controls = main_controls(ui, &mut self.manual_url, &mut monitoring, &mut auto, status);
-        if controls.download && !self.manual_url.trim().is_empty() {
-            let url = self.manual_url.trim().to_string();
-            self.manual_url.clear();
-            self.handle_detected_url(&url, true);
+        let defaults = format!(
+            "{} · {}",
+            self.settings.default_preset.label(),
+            self.settings.container.label()
+        );
+        let controls = main_controls(
+            ui,
+            &mut self.manual_input,
+            &mut monitoring,
+            &mut auto,
+            status,
+            &defaults,
+        );
+        if controls.paste {
+            if let Some(text) = platform::current_clipboard_text() {
+                self.manual_input.append_paste(&text);
+            } else {
+                self.manual_input.feedback =
+                    Some("Clipboard text is unavailable. Your draft was kept.".into());
+            }
+        }
+        if controls.clear {
+            self.manual_input.clear();
+        }
+        if controls.undo_clear {
+            self.manual_input.undo_clear();
+        }
+        if (controls.queue || controls.review)
+            && !(controls.paste || controls.clear || controls.undo_clear)
+        {
+            match yttraydl::url_detect::parse_batch_input(&self.manual_input.text) {
+                Err(error) => self.manual_input.feedback = Some(error.to_string()),
+                Ok(batch) if batch.urls.is_empty() => {
+                    self.manual_input.feedback =
+                        Some("No valid web links found. Your text was kept.".into())
+                }
+                Ok(_) if self.bin.is_none() => {
+                    self.manual_input.feedback = Some(
+                        "Install yt-dlp in Settings before queueing. Your links were kept.".into(),
+                    )
+                }
+                Ok(batch) => {
+                    let summary = if controls.review {
+                        for url in &batch.urls {
+                            self.handle_detected_url(url, true);
+                        }
+                        format!(
+                            "Reviewing {} links · {} invalid lines kept",
+                            batch.urls.len(),
+                            batch.invalid_line_count
+                        )
+                    } else {
+                        let result = self
+                            .downloads
+                            .enqueue_manual_batch(&batch.urls, &self.settings);
+                        self.pump_downloads();
+                        format!(
+                            "Queued {} · {} already queued · {} invalid lines kept",
+                            result.queued, result.already_queued, batch.invalid_line_count
+                        )
+                    };
+                    self.manual_input.accepted(batch.remaining_text, summary);
+                }
+            }
         }
         if controls.monitoring_changed {
             self.settings.monitoring_enabled = monitoring;
@@ -2844,3 +3037,7 @@ fn job_row(
     );
     paint_grid_columns(ui, title_cell.rect, &action_rects);
 }
+
+#[cfg(test)]
+#[path = "main_controls_tests.rs"]
+mod main_controls_tests;

@@ -749,3 +749,17 @@ Pure geometry and headless egui layout tests cover clamping and button bounds;
 interactive Windows placement, visual spacing and mixed-DPI behaviour are
 unverified for this revision. Historical verification above applies to its
 original candidate, not the new alignment policy.
+
+## Current 0.14.0 Main Window and Batch Input
+
+The [manual batch-input contract](MANUAL-BATCH-INPUT.md) scopes the new compact
+layout and explicit multi-link queueing. Historical layout and release evidence
+above remains historical.
+
+| Area | Candidate status | Scope |
+|---|---|---|
+| Canonical batch parser and queue admission | Verified locally | Ordered normalized dedupe, invalid retention, byte/count boundaries, per-domain/default presets, archive and in-flight identity; no test pumps external downloads |
+| Actual main widgets | Verified by headless rendering | Compact grid, bounded multiline editor, visible defaults, Enter/Ctrl+Enter, Paste/Clear/Undo and minimum/default-size bounds |
+| Settings and other feature regressions | Verified for existing automated coverage | Full locked Rust suite and all-target checks retain the existing no-scroll Settings and feature actions |
+| Native UI and physical DPI | Unverified for this candidate until owned UI check | Owned private-profile UI check; headless DPI simulations do not qualify physical monitor transitions or accessibility |
+| Hosted CI and installer lifecycle | Unverified for exact candidate until hosted run | Exact-head full matrix; no installer runs on the developer host |

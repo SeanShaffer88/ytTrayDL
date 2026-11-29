@@ -120,6 +120,14 @@ struct RunningJob {
     worker: std::thread::JoinHandle<()>,
 }
 
+/// Explicit manual-batch admission does not start processes. The caller pumps
+/// once after collecting the complete batch and showing its summary.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct BatchQueueSummary {
+    pub queued: usize,
+    pub already_queued: usize,
+}
+
 pub struct DownloadManager {
     next_id: u64,
     queue: VecDeque<Job>,
@@ -251,9 +259,42 @@ impl DownloadManager {
         id
     }
 
-    /// Start queued jobs up to the concurrency limit. Call after
-    /// enqueue and whenever a job finishes. `bin` is the resolved
-    /// yt-dlp path; jobs stay queued when it is `None`.
+    /// Admit validated `parse_batch_input(...).urls` without starting work.
+    /// Manual callers use this explicit intent instead of clipboard rules.
+    pub fn enqueue_manual_batch(
+        &mut self,
+        urls: &[String],
+        settings: &Settings,
+    ) -> BatchQueueSummary {
+        let mut result = BatchQueueSummary::default();
+        for url in urls {
+            let preset =
+                crate::rules::preset_for_url(url, settings).unwrap_or(settings.default_preset);
+            let already = self
+                .running_jobs()
+                .chain(self.queued_jobs())
+                .chain(self.paused_jobs().iter())
+                .any(|job| {
+                    job.preset == preset && crate::url_detect::normalized_url_eq(&job.url, url)
+                });
+            if already {
+                result.already_queued += 1;
+                continue;
+            }
+            self.enqueue_full(
+                url.clone(),
+                String::new(),
+                preset,
+                settings.skip_already_downloaded,
+                0,
+                None,
+            );
+            result.queued += 1;
+        }
+        result
+    }
+
+    /// Start queued jobs up to the concurrency limit; None keeps them queued.
     pub fn pump(&mut self, settings: &Settings, bin: Option<&std::path::Path>) {
         self.pump_with_disk(settings, bin, Instant::now(), |path| {
             let mut probe = path.to_path_buf();

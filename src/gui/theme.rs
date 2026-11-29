@@ -37,8 +37,6 @@ pub const BAND_TOP: egui::Color32 = egui::Color32::from_rgb(0x13, 0x12, 0x14);
 pub const BAND_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x2B, 0x0F, 0x10);
 pub const BAND_EDGE: egui::Color32 = egui::Color32::from_rgb(0x40, 0x22, 0x24);
 /// Status pill colours inside the header band (0.6.0).
-pub const PILL_BG: egui::Color32 = egui::Color32::from_rgb(0x12, 0x12, 0x14);
-pub const PILL_STROKE: egui::Color32 = egui::Color32::from_rgb(0x46, 0x34, 0x36);
 /// Slightly stronger outline than HAIRLINE, for interactive
 /// controls on hover so they read as touchable (0.5.0).
 pub const STROKE_SOFT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x49, 0x45);

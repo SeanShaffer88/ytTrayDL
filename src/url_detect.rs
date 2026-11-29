@@ -11,6 +11,10 @@
 /// Extract every http(s) URL from `text`, in order, de-duplicated,
 /// with the original casing preserved.
 pub fn extract_urls(text: &str) -> Vec<String> {
+    extract_url_occurrences(text, true)
+}
+
+fn extract_url_occurrences(text: &str, deduplicate: bool) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let bytes = text.as_bytes();
     let mut i = 0usize;
@@ -23,7 +27,7 @@ pub fn extract_urls(text: &str) -> Vec<String> {
             }
             let raw = &text[start..end];
             let cleaned = trim_url(raw);
-            if cleaned.len() >= 10 && !out.iter().any(|u| u == cleaned) {
+            if cleaned.len() >= 10 && (!deduplicate || !out.iter().any(|u| u == cleaned)) {
                 out.push(cleaned.to_string());
             }
             i = end.max(i + 1);
@@ -45,9 +49,91 @@ pub fn is_http_url(url: &str) -> bool {
         && !url.bytes().any(|byte| byte <= b' ' || byte == 0x7f)
 }
 
+/// Explicit manual input is bounded independently from clipboard detection.
+pub const MAX_BATCH_BYTES: usize = 64 * 1024;
+pub const MAX_BATCH_URL_BYTES: usize = 8 * 1024;
+pub const MAX_BATCH_URLS: usize = 100;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BatchInput {
+    pub urls: Vec<String>,
+    pub remaining_text: String,
+    pub duplicate_count: usize,
+    pub invalid_line_count: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BatchInputError {
+    InputTooLarge,
+    UrlTooLong,
+    TooManyUrls,
+}
+impl std::fmt::Display for BatchInputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::InputTooLarge => "Paste up to 64 KiB at a time. No links were queued.",
+            Self::UrlTooLong => "A link exceeds 8 KiB. No links were queued.",
+            Self::TooManyUrls => "Queue up to 100 unique links at a time. No links were queued.",
+        })
+    }
+}
+impl std::error::Error for BatchInputError {}
+
+/// Parse explicit pasted text without I/O or side effects. Valid links retain
+/// their first original spelling and order; invalid nonempty lines remain for
+/// correction. A resource-limit error rejects the entire batch.
+pub fn parse_batch_input(text: &str) -> Result<BatchInput, BatchInputError> {
+    if text.len() > MAX_BATCH_BYTES {
+        return Err(BatchInputError::InputTooLarge);
+    }
+    let mut result = BatchInput::default();
+    let mut keys = std::collections::HashSet::new();
+    let mut remaining = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let candidates = if is_http_url(trimmed) {
+            vec![trimmed.to_owned()]
+        } else {
+            extract_url_occurrences(trimmed, false)
+        };
+        let mut invalid = candidates.is_empty();
+        for url in candidates {
+            if url.len() > MAX_BATCH_URL_BYTES {
+                return Err(BatchInputError::UrlTooLong);
+            }
+            if !is_http_url(&url) {
+                invalid = true;
+                continue;
+            }
+            let key = normalize_url(&url);
+            if !keys.insert(key) {
+                result.duplicate_count += 1;
+                continue;
+            }
+            result.urls.push(url);
+            if result.urls.len() > MAX_BATCH_URLS {
+                return Err(BatchInputError::TooManyUrls);
+            }
+        }
+        if invalid {
+            remaining.push(line);
+            result.invalid_line_count += 1;
+        }
+    }
+    result.remaining_text = remaining.join("\n");
+    Ok(result)
+}
+
 fn starts_url(text: &str, i: usize) -> bool {
     let rest = &text[i..];
-    rest.starts_with("https://") || rest.starts_with("http://")
+    rest.get(..8)
+        .is_some_and(|value| value.eq_ignore_ascii_case("https://"))
+        || rest
+            .get(..7)
+            .is_some_and(|value| value.eq_ignore_ascii_case("http://"))
 }
 
 fn is_url_char(b: u8) -> bool {
@@ -430,5 +516,75 @@ mod tests {
             "https://youtu.be/abc",
             "https://youtu.be/abd"
         ));
+    }
+}
+
+#[cfg(test)]
+mod manual_batch_tests {
+    use super::*;
+    #[test]
+    fn mixed_multiline_uppercase_unicode_deduplicates_without_losing_invalid_lines() {
+        let text="HTTPS://Example.com:443/a?Video=AbC#one\r\nhttps://example.com/a?Video=AbC#two\n  not a link 雪  \nhttps://example.com/a?Video=abc\n\nhttps:///broken\n";
+        let batch = parse_batch_input(text).unwrap();
+        assert_eq!(
+            batch.urls,
+            vec![
+                "HTTPS://Example.com:443/a?Video=AbC#one",
+                "https://example.com/a?Video=abc"
+            ]
+        );
+        assert_eq!(batch.duplicate_count, 1);
+        assert_eq!(batch.invalid_line_count, 2);
+        assert_eq!(batch.remaining_text, "  not a link 雪  \nhttps:///broken");
+    }
+    #[test]
+    fn prose_and_same_line_links_use_the_canonical_extractor() {
+        let batch = parse_batch_input(
+            "Watch (https://example.com/one), then HTTPS://example.com/two.\nhttp://a",
+        )
+        .unwrap();
+        assert_eq!(
+            batch.urls,
+            vec![
+                "https://example.com/one",
+                "HTTPS://example.com/two",
+                "http://a"
+            ]
+        );
+        assert_eq!(batch.invalid_line_count, 0);
+    }
+    #[test]
+    fn same_line_duplicate_occurrences_are_counted_before_normalization() {
+        let batch = parse_batch_input(
+            "https://example.com/a https://example.com/a HTTPS://EXAMPLE.COM:443/a#section",
+        )
+        .unwrap();
+        assert_eq!(batch.urls, vec!["https://example.com/a"]);
+        assert_eq!(batch.duplicate_count, 2);
+    }
+    #[test]
+    fn resource_errors_reject_all_instead_of_returning_a_partial_batch() {
+        assert_eq!(
+            parse_batch_input(&"x".repeat(MAX_BATCH_BYTES + 1)),
+            Err(BatchInputError::InputTooLarge)
+        );
+        assert_eq!(
+            parse_batch_input(&format!(
+                "https://example.com/{}",
+                "x".repeat(MAX_BATCH_URL_BYTES)
+            )),
+            Err(BatchInputError::UrlTooLong)
+        );
+        let text = (0..101)
+            .map(|id| format!("https://example.com/{id}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(parse_batch_input(&text), Err(BatchInputError::TooManyUrls));
+        let boundary = (0..100)
+            .map(|id| format!("https://example.com/{id}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(parse_batch_input(&boundary).unwrap().urls.len(), 100);
+        assert_eq!(parse_batch_input("\n \n").unwrap(), BatchInput::default());
     }
 }

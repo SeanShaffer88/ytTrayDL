@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## 0.14.0 — Compact Command Center and Batch Links
+
+- Condense the main window into a compact header, fixed two-row shortcut grid and larger multiline link editor.
+- Queue multiple links with the current defaults and domain quality pins using Queue N Links or Ctrl+Enter; Enter remains a newline, and Review Options preserves per-link choices.
+- Add explicit Paste, Clear and in-memory Undo Clear, with visible defaults, accepted/invalid/duplicate feedback and no automatic action on paste.
+- Bound batches to 64 KiB, 8 KiB per link and 100 unique links; retain invalid lines and reject whole oversized edits or batches without partial queueing.
+- Recognize uppercase HTTP(S) schemes and prevent duplicate in-flight URL/preset jobs across the running, queued and paused collections.
+
 ## 0.13.6 - Command line for local AI
 
 - Local AI and scripts can now preview downloads, check video details, and download media without opening the tray app.

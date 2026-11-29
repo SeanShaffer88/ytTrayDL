@@ -1,26 +1,63 @@
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, process::Command, time::SystemTime};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
+};
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
+const RESERVATION_ATTEMPTS: usize = 32;
+
+fn reserve_root(parent: &Path, stamp: u128, next: &AtomicU64) -> io::Result<PathBuf> {
+    for _ in 0..RESERVATION_ATTEMPTS {
+        let ordinal = next.fetch_add(1, Ordering::Relaxed);
+        let root = parent.join(format!(
+            "yttraydl-cli-{}-{stamp}-{ordinal}",
+            std::process::id()
+        ));
+        match fs::create_dir(&root) {
+            Ok(()) => return Ok(root),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "could not reserve a fresh CLI fixture directory after 32 collisions",
+    ))
+}
+
+fn copy_tool(destination: &Path) {
+    let source = Path::new(env!("CARGO_BIN_EXE_process_fixture"));
+    fs::copy(source, destination).unwrap_or_else(|error| {
+        panic!(
+            "copy tool fixture {} -> {} failed: {error}",
+            source.display(),
+            destination.display()
+        )
+    });
+}
 
 struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "yttraydl-cli-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(root.join("ytTrayDL")).unwrap();
+        let stamp = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = reserve_root(&std::env::temp_dir(), stamp, &NEXT_FIXTURE).unwrap();
+        // Cleanup is armed only after exclusive ownership, including setup errors.
         let fixture = Self(root);
+        fs::create_dir(fixture.0.join("ytTrayDL")).unwrap();
         // Cargo can supply a repository-relative test-binary path. The app
         // runs from a private directory, so place its tool fixture there too.
         let ytdlp = fixture
             .0
             .join(format!("yt-dlp{}", std::env::consts::EXE_SUFFIX));
-        fs::copy(env!("CARGO_BIN_EXE_process_fixture"), &ytdlp).unwrap();
+        copy_tool(&ytdlp);
         let settings = json!({
             "ytdlp_path": ytdlp,
             "extra_args": "--exec unsupported",
@@ -170,8 +207,8 @@ fn playback_uses_an_owned_local_file_process_and_validates_volume() {
     let ffplay = fixture
         .0
         .join(format!("ffplay{}", std::env::consts::EXE_SUFFIX));
-    fs::copy(env!("CARGO_BIN_EXE_process_fixture"), &ffmpeg).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_process_fixture"), &ffplay).unwrap();
+    copy_tool(&ffmpeg);
+    copy_tool(&ffplay);
     fs::write(
         fixture.settings_path(),
         json!({ "ffmpeg_path": ffmpeg }).to_string(),
@@ -186,4 +223,95 @@ fn playback_uses_an_owned_local_file_process_and_validates_volume() {
         fixture.command(&["play", "clip.mp4", "--volume", "40"], 0)["result"]["completed"],
         true
     );
+}
+
+#[test]
+fn simultaneous_fixed_clock_reservations_never_share_or_overwrite_a_root() {
+    use std::{
+        collections::HashSet,
+        sync::{Arc, Barrier},
+    };
+    let parent = Fixture(reserve_root(&std::env::temp_dir(), 17, &NEXT_FIXTURE).unwrap());
+    let foreign = parent
+        .0
+        .join(format!("yttraydl-cli-{}-23-0", std::process::id()));
+    fs::create_dir(&foreign).unwrap();
+    fs::write(foreign.join("sentinel"), b"preexisting directory").unwrap();
+    let next = Arc::new(AtomicU64::new(0));
+    let ready = Arc::new(Barrier::new(16));
+    let roots = std::thread::scope(|scope| {
+        let handles = (0..16)
+            .map(|owner| {
+                let next = Arc::clone(&next);
+                let ready = Arc::clone(&ready);
+                let base = &parent.0;
+                scope.spawn(move || {
+                    ready.wait();
+                    let fixture = Fixture(reserve_root(base, 23, &next).unwrap());
+                    fs::write(fixture.0.join("owner"), owner.to_string()).unwrap();
+                    fixture
+                })
+            })
+            .collect::<Vec<_>>();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        roots
+            .iter()
+            .map(|root| &root.0)
+            .collect::<HashSet<_>>()
+            .len(),
+        16
+    );
+    for (owner, root) in roots.iter().enumerate() {
+        assert_eq!(
+            fs::read_to_string(root.0.join("owner")).unwrap(),
+            owner.to_string()
+        );
+    }
+    drop(roots);
+    assert_eq!(
+        fs::read(foreign.join("sentinel")).unwrap(),
+        b"preexisting directory"
+    );
+    assert_eq!(fs::read_dir(&parent.0).unwrap().count(), 1);
+}
+
+#[test]
+fn reservation_collisions_are_bounded_and_preserve_every_existing_directory() {
+    let parent = Fixture(reserve_root(&std::env::temp_dir(), 31, &NEXT_FIXTURE).unwrap());
+    for ordinal in 0..RESERVATION_ATTEMPTS {
+        let root = parent
+            .0
+            .join(format!("yttraydl-cli-{}-37-{ordinal}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("sentinel"), ordinal.to_string()).unwrap();
+    }
+    let next = AtomicU64::new(0);
+    let error = reserve_root(&parent.0, 37, &next).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+    assert_eq!(next.load(Ordering::Relaxed), RESERVATION_ATTEMPTS as u64);
+    for ordinal in 0..RESERVATION_ATTEMPTS {
+        let root = parent
+            .0
+            .join(format!("yttraydl-cli-{}-37-{ordinal}", std::process::id()));
+        assert_eq!(
+            fs::read_to_string(root.join("sentinel")).unwrap(),
+            ordinal.to_string()
+        );
+    }
+}
+
+#[test]
+fn reservation_errors_other_than_collision_fail_immediately() {
+    let parent = Fixture(reserve_root(&std::env::temp_dir(), 41, &NEXT_FIXTURE).unwrap());
+    let next = AtomicU64::new(0);
+    let missing = parent.0.join("missing parent");
+    let error = reserve_root(&missing, 43, &next).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    assert_eq!(next.load(Ordering::Relaxed), 1);
+    assert!(!missing.exists());
 }

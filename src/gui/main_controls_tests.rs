@@ -154,6 +154,11 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                     drawn.body
                 );
                 assert!(drawn.body.contains_rect(drawn.controls.editor_rect));
+                if text.lines().count() <= 3 {
+                    assert!(drawn.controls.input.rect.height()>=0.9*drawn.controls.editor_rect.height(),
+                        "Editable box must fill its reserved viewport: input={:?}, viewport={:?}, size={size:?}, dpi={dpi}",drawn.controls.input.rect,drawn.controls.editor_rect);
+                }
+
                 let line = fixture.ctx.style().text_styles[&egui::TextStyle::Body].size;
                 assert!(drawn.controls.editor_rect.height() >= 3.0 * line);
                 assert!(drawn.body.contains_rect(drawn.controls.queue_button.rect));

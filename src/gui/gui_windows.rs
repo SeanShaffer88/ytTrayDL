@@ -227,6 +227,7 @@ fn main_controls(
                     .id(input_id)
                     .hint_text("Paste one link per line, or several links together…")
                     .desired_rows(3)
+                    .min_size(egui::vec2(0.0, editor_height))
                     .char_limit(yttraydl::url_detect::MAX_BATCH_BYTES)
                     .desired_width(ui.available_width())
                     .margin(egui::vec2(10.0, 8.0)),

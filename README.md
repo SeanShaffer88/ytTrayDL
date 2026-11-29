@@ -14,6 +14,9 @@ Settings use bounded pages, never scrollbars. Related controls share a page when
 space permits; use the section selector and Previous/Next page controls to reach
 all options. Domain rules and watched channels have independent list pages.
 Settings window resizing adjusts page capacity without changing saved preferences.
+Settings shares the main window's compact warm surfaces, clear tabs and framed
+content panel. Choice menus use bounded pages, and the automatic-save hint does
+not replace error feedback. See [Settings polish](docs/SETTINGS-POLISH-0.14.0.md).
 The main window starts at 600×450, is resizable, and keeps all six shortcuts in
 an evenly sized two-row grid: Player, Lyrics & Tags, Video Encoder, Settings,
 Downloads and Output Folder. Its larger multiline editor accepts up to 100 unique

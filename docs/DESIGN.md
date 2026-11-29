@@ -763,3 +763,15 @@ above remains historical.
 | Settings and other feature regressions | Verified for existing automated coverage | Full locked Rust suite and all-target checks retain the existing no-scroll Settings and feature actions |
 | Native UI and physical DPI | Unverified for this candidate until owned UI check | Owned private-profile UI check; headless DPI simulations do not qualify physical monitor transitions or accessibility |
 | Hosted CI and installer lifecycle | Unverified for exact candidate until hosted run | Exact-head full matrix; no installer runs on the developer host |
+
+## Current 0.14.0 Settings Polish
+
+The [Settings polish contract](SETTINGS-POLISH-0.14.0.md) scopes the matching
+header, navigation and content surfaces without changing preference semantics.
+
+| Area | Status | Scope |
+|---|---|---|
+| Settings renderer and retained state | Verified by local headless tests | Existing 3,009 required size/text/DPI/progress cases, all active values, six independent lists, focus and cancellation; targeted card/menu checks extend this coverage |
+| Main and batch behavior | Verified by existing automated coverage | The Settings-only change preserves the separately tested main editor, batch parser and canonical queue admission |
+| Native Settings image and interaction | Unverified until exact-candidate owned check | Private profile only; no host clipboard/startup changes or external downloads |
+| Hosted CI and installer lifecycle | Unverified until exact-head hosted run | Final candidate requires the complete hosted matrix; no host installer execution |

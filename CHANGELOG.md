@@ -4,6 +4,8 @@
 
 ## 0.14.0 — Compact Command Center and Batch Links
 
+- Match Settings to the main window with a compact header, recessed tabs and section navigation, framed content and anchored page controls; choice menus use bounded pages without scrollbars.
+
 - Condense the main window into a compact header, fixed two-row shortcut grid and larger multiline link editor.
 - Queue multiple links with the current defaults and domain quality pins using Queue N Links or Ctrl+Enter; Enter remains a newline, and Review Options preserves per-link choices.
 - Add explicit Paste, Clear and in-memory Undo Clear, with visible defaults, accepted/invalid/duplicate feedback and no automatic action on paste.

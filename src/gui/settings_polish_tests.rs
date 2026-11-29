@@ -1,0 +1,501 @@
+//! Additional Settings chrome/selection tests. Existing exhaustive page coverage
+//! remains in the parent test module and uses the same production renderer.
+use super::*;
+
+struct PolishFixture {
+    ctx: egui::Context,
+    settings: Settings,
+    tab: usize,
+    sections: [usize; 4],
+    anchors: [usize; 4],
+    pages: [usize; 6],
+    drafts: [String; 6],
+    first: ToolOperation,
+    second: ToolOperation,
+}
+
+struct PolishFrame {
+    names: Vec<(String, egui::Rect)>,
+    bounds: egui::Rect,
+    available: egui::Rect,
+    chrome: SettingsChrome,
+    controls: Vec<egui::Rect>,
+}
+
+impl PolishFixture {
+    fn new() -> Self {
+        let ctx = context(1.0);
+        ctx.enable_accesskit();
+        let mut settings = settings_fixture();
+        settings.audio_quality = AudioQuality::Kbps192;
+        for section in 0..6 {
+            populate_collection(&mut settings, section, 1);
+        }
+        Self {
+            ctx,
+            settings,
+            tab: 0,
+            sections: [0; 4],
+            anchors: [0; 4],
+            pages: [0; 6],
+            drafts: std::array::from_fn(|index| format!("preserved-settings-draft-{index}")),
+            first: operation(1),
+            second: operation(2),
+        }
+    }
+
+    fn draw(&mut self, size: egui::Vec2, events: Vec<egui::Event>, progress: usize) -> PolishFrame {
+        let mut bounds = egui::Rect::NOTHING;
+        let mut available = egui::Rect::NOTHING;
+        let output = self.ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    available = ui.available_rect_before_wrap();
+                    let [a, b, c, d, e, f] = &mut self.drafts;
+                    bounds = ui
+                        .scope(|ui| {
+                            render(
+                                ui,
+                                &mut self.tab,
+                                &mut self.sections,
+                                &mut self.anchors,
+                                &mut self.pages,
+                                &mut self.settings,
+                                &mut SettingsOutcome::default(),
+                                false,
+                                &None,
+                                &tools_fixture(),
+                                false,
+                                &mut false,
+                                &mut [a, b, c, d, e, f],
+                                &mut Preset::Custom,
+                                &mut Preset::Custom,
+                                [
+                                    if progress > 0 {
+                                        Some(&mut self.first)
+                                    } else {
+                                        None
+                                    },
+                                    if progress > 1 {
+                                        Some(&mut self.second)
+                                    } else {
+                                        None
+                                    },
+                                ],
+                            );
+                        })
+                        .response
+                        .rect;
+                });
+            },
+        );
+        let mut controls = Vec::new();
+        let names = output
+            .platform_output
+            .accesskit_update
+            .unwrap()
+            .nodes
+            .into_iter()
+            .filter_map(|(_, node)| {
+                let r = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    egui::pos2(r.x0 as f32, r.y0 as f32),
+                    egui::pos2(r.x1 as f32, r.y1 as f32),
+                );
+                if matches!(
+                    format!("{:?}", node.role()).as_str(),
+                    "Button" | "TextInput" | "CheckBox" | "RadioButton" | "Slider"
+                ) {
+                    controls.push(rect);
+                }
+                let text = node.label().or_else(|| node.value())?.to_owned();
+                Some((text, rect))
+            })
+            .collect();
+        PolishFrame {
+            names,
+            bounds,
+            available,
+            chrome: self
+                .ctx
+                .data(|data| data.get_temp::<SettingsChrome>(egui::Id::new("settings-chrome")))
+                .unwrap(),
+            controls,
+        }
+    }
+
+    fn click(&mut self, size: egui::Vec2, label: &str, progress: usize) -> PolishFrame {
+        let snapshot = self.draw(size, Vec::new(), progress);
+        let point = snapshot
+            .names
+            .iter()
+            .find(|(name, _)| name == label)
+            .unwrap_or_else(|| panic!("Missing Settings action {label}: {:?}", snapshot.names))
+            .1
+            .center();
+        self.draw(
+            size,
+            vec![
+                egui::Event::PointerMoved(point),
+                egui::Event::PointerButton {
+                    pos: point,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            progress,
+        );
+        self.draw(
+            size,
+            vec![egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            progress,
+        )
+    }
+}
+
+#[test]
+fn real_tab_navigation_preserves_all_45_fields_schema_legacy_and_six_drafts() {
+    for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+        for progress in 0..=2 {
+            let mut fixture = PolishFixture::new();
+            let before = serde_json::to_value(&fixture.settings).unwrap();
+            assert_eq!(
+                before.as_object().unwrap().len(),
+                47,
+                "45 active fields plus schema/legacy"
+            );
+            let drafts = fixture.drafts.clone();
+            fixture.draw(size, Vec::new(), progress);
+            for (tab, label) in [(1, "Downloads"), (2, "Rules"), (3, "Tools"), (0, "General")] {
+                let snapshot = fixture.click(size, label, progress);
+                assert_eq!(fixture.tab, tab, "Actual tab button must navigate");
+                assert!(snapshot
+                    .available
+                    .expand(0.5)
+                    .contains_rect(snapshot.bounds));
+                assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+                assert_eq!(fixture.drafts, drafts);
+                assert_eq!(fixture.settings.audio_quality, AudioQuality::Kbps192);
+            }
+        }
+    }
+}
+
+#[test]
+fn inset_cards_reserve_padding_for_actual_controls_and_keep_footer_separate() {
+    for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+        for progress in 0..=2 {
+            let mut fixture = PolishFixture::new();
+            for tab in 0..4 {
+                fixture.tab = tab;
+                fixture.draw(size, Vec::new(), progress);
+                let frame = fixture.draw(size, Vec::new(), progress);
+                let c = &frame.chrome;
+                for rect in [c.header, c.tabs, c.section, c.card, c.footer] {
+                    if rect.is_positive() {
+                        assert!(
+                            frame.available.expand(0.5).contains_rect(rect),
+                            "Chrome outside viewport: {rect:?}"
+                        );
+                    }
+                }
+                assert!(
+                    c.card.contains_rect(c.inner),
+                    "size={size:?} tab={tab} progress={progress} chrome={c:?}"
+                );
+                assert!(c.inner.left() > c.card.left() && c.inner.top() > c.card.top());
+                assert!(c.inner.right() < c.card.right() && c.inner.bottom() < c.card.bottom());
+                assert!(c.tabs.bottom() <= c.card.top());
+                assert!(c.card.bottom() <= c.footer.top());
+                for control in frame.controls {
+                    if c.card.contains(control.center()) {
+                        assert!(
+                            c.inner.expand(0.5).contains_rect(control),
+                            "Actual control {control:?} spills into padding around {:?}",
+                            c.inner
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum ChoiceKind {
+    Preset,
+    Browser,
+    Section,
+}
+struct ChoiceFixture {
+    ctx: egui::Context,
+    settings: Settings,
+    section: usize,
+    kind: ChoiceKind,
+    top: f32,
+}
+struct ChoiceFrame {
+    names: Vec<(String, egui::Rect)>,
+    options: Vec<(usize, egui::Rect)>,
+    popup: Option<egui::Rect>,
+    option_ids: Vec<(usize, egui::Id)>,
+}
+impl ChoiceFixture {
+    fn draw(&mut self, events: Vec<egui::Event>) -> ChoiceFrame {
+        let output = self.ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(480.0, 420.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.add_space(self.top);
+                    match self.kind {
+                        ChoiceKind::Preset => render_row(
+                            ui,
+                            "preset",
+                            &mut self.settings,
+                            &mut SettingsOutcome::default(),
+                            false,
+                            &None,
+                            &tools_fixture(),
+                            false,
+                            &mut false,
+                        ),
+                        ChoiceKind::Browser => render_row(
+                            ui,
+                            "cookies",
+                            &mut self.settings,
+                            &mut SettingsOutcome::default(),
+                            false,
+                            &None,
+                            &tools_fixture(),
+                            false,
+                            &mut false,
+                        ),
+                        ChoiceKind::Section => {
+                            let options = SECTIONS[1]
+                                .iter()
+                                .enumerate()
+                                .map(|(index, label)| (index, *label))
+                                .collect::<Vec<_>>();
+                            paged_choice(ui, "Section", &mut self.section, &options);
+                        }
+                    }
+                });
+            },
+        );
+        let names = output
+            .platform_output
+            .accesskit_update
+            .unwrap()
+            .nodes
+            .into_iter()
+            .filter_map(|(_, node)| {
+                let name = node.label().or_else(|| node.value())?.to_owned();
+                let r = node.bounds()?;
+                Some((
+                    name,
+                    egui::Rect::from_min_max(
+                        egui::pos2(r.x0 as f32, r.y0 as f32),
+                        egui::pos2(r.x1 as f32, r.y1 as f32),
+                    ),
+                ))
+            })
+            .collect();
+        ChoiceFrame {
+            option_ids: self
+                .ctx
+                .data(|data| data.get_temp(egui::Id::new("settings-choice-option-ids")))
+                .unwrap_or_default(),
+            names,
+            options: self
+                .ctx
+                .data(|data| data.get_temp(egui::Id::new("settings-choice-options")))
+                .unwrap_or_default(),
+            popup: self
+                .ctx
+                .data(|data| data.get_temp(egui::Id::new("settings-choice-popup"))),
+        }
+    }
+    fn click(&mut self, label: &str) -> ChoiceFrame {
+        let state = self.draw(Vec::new());
+        let pos = state
+            .names
+            .iter()
+            .find(|(name, _)| name == label)
+            .unwrap_or_else(|| panic!("Missing popup action {label}: {:?}", state.names))
+            .1
+            .center();
+        self.draw(vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        self.draw(vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        self.draw(Vec::new())
+    }
+    fn key(&mut self, key: egui::Key) -> ChoiceFrame {
+        self.draw(vec![
+            egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: false,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ])
+    }
+}
+
+#[test]
+fn long_preset_browser_and_section_choices_page_without_scroll_and_select_by_keyboard() {
+    for kind in [ChoiceKind::Preset, ChoiceKind::Browser, ChoiceKind::Section] {
+        for dpi in [1.0, 2.0] {
+            for top in [0.0, 240.0] {
+                let ctx = context(1.0);
+                ctx.set_pixels_per_point(dpi);
+                ctx.enable_accesskit();
+                let mut settings = settings_fixture();
+                settings.default_preset = Preset::Best;
+                settings.cookies_from_browser = String::new();
+                let before = serde_json::to_value(&settings).unwrap();
+                let mut fixture = ChoiceFixture {
+                    ctx,
+                    settings,
+                    section: 0,
+                    kind,
+                    top,
+                };
+                fixture.draw(Vec::new());
+                let (trigger, count) = match kind {
+                    ChoiceKind::Preset => (Preset::Best.label(), Preset::ALL.len()),
+                    ChoiceKind::Browser => ("Off", 9),
+                    ChoiceKind::Section => (SECTIONS[1][0], SECTIONS[1].len()),
+                };
+                let mut state = fixture.click(trigger);
+                assert!(egui::Popup::is_any_open(&fixture.ctx));
+                let mut seen = Vec::new();
+                for _ in 0..20 {
+                    let popup = state.popup.expect("Actual bounded popup must be present");
+                    assert!(
+                        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 420.0))
+                            .expand(0.5)
+                            .contains_rect(popup),
+                        "Popup outside viewport: {popup:?}"
+                    );
+                    for (index, rect) in &state.options {
+                        assert!(popup.expand(0.5).contains_rect(*rect),"kind={kind:?} top={top} dpi={dpi} option={index} rect={rect:?} popup={popup:?}");
+                        seen.push(*index);
+                    }
+                    assert_eq!(
+                        serde_json::to_value(&fixture.settings).unwrap(),
+                        before,
+                        "Paging alone must not change settings"
+                    );
+                    if state
+                        .options
+                        .last()
+                        .is_some_and(|(index, _)| *index == count - 1)
+                    {
+                        break;
+                    }
+                    state = fixture.click("Next Choices");
+                }
+                seen.sort_unstable();
+                seen.dedup();
+                assert_eq!(seen, (0..count).collect::<Vec<_>>());
+                let last_page_indices = state
+                    .options
+                    .iter()
+                    .map(|(index, _)| *index)
+                    .collect::<Vec<_>>();
+                if last_page_indices[0] > 0 {
+                    let previous = fixture.click("Previous Choices");
+                    assert!(previous.options[0].0 < last_page_indices[0]);
+                    assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+                    state = fixture.click("Next Choices");
+                    assert_eq!(
+                        state
+                            .options
+                            .iter()
+                            .map(|(index, _)| *index)
+                            .collect::<Vec<_>>(),
+                        last_page_indices
+                    );
+                }
+                fixture.key(egui::Key::Escape);
+                assert!(!egui::Popup::is_any_open(&fixture.ctx));
+                assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+                state = fixture.click(trigger);
+                for _ in 0..20 {
+                    if state
+                        .options
+                        .last()
+                        .is_some_and(|(index, _)| *index == count - 1)
+                    {
+                        break;
+                    }
+                    state = fixture.click("Next Choices");
+                }
+                let last_id = state
+                    .option_ids
+                    .iter()
+                    .find(|(index, _)| *index == count - 1)
+                    .expect("Actual last option ID")
+                    .1;
+                let mut keyboard_reached = false;
+                for _ in 0..40 {
+                    fixture.key(egui::Key::Tab);
+                    if fixture.ctx.memory(|memory| memory.focused()) == Some(last_id) {
+                        keyboard_reached = true;
+                        break;
+                    }
+                }
+                assert!(keyboard_reached, "Last option must be reachable with Tab");
+                fixture.key(egui::Key::Enter);
+                match kind {
+                    ChoiceKind::Preset => {
+                        assert_eq!(fixture.settings.default_preset, Preset::Custom)
+                    }
+                    ChoiceKind::Browser => {
+                        assert_eq!(fixture.settings.cookies_from_browser, "custom")
+                    }
+                    ChoiceKind::Section => assert_eq!(fixture.section, count - 1),
+                }
+                assert!(!egui::Popup::is_any_open(&fixture.ctx));
+            }
+        }
+    }
+}

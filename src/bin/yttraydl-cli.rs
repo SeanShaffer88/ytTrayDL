@@ -17,14 +17,15 @@ use yttraydl::{
     settings::{Preset, Settings},
     url_detect::host_of,
     ytdlp::{
-        build_download_args_full, build_info_args, locate_ytdlp, parse_progress_line, ProgressEvent,
+        build_download_args_selected, build_info_args, locate_ytdlp, parse_progress_line,
+        validate_playlist_items, ProgressEvent,
     },
 };
 
 const HELP: &str = "yttraydl-cli --help | --version | presets | history | saved
 yttraydl-cli inspect <URL> [--playlist] [--timeout SECONDS]
 yttraydl-cli plan <URL> [--output DIR] [--preset PRESET] [--playlist]
-yttraydl-cli download <URL> [--output DIR] [--preset PRESET] [--playlist] [--timeout SECONDS]
+yttraydl-cli download <URL> [--output DIR] [--preset PRESET] [--playlist | --playlist-items ITEMS] [--timeout SECONDS] [--with-settings-cookies] [--with-settings-extra-args] [--run-completion-hook]
 yttraydl-cli conversion-profiles
 yttraydl-cli convert <INPUT> <OUTPUT> [--profile PROFILE] [--quality QUALITY] [--start SECONDS] [--end SECONDS] [--dry-run]
 yttraydl-cli audio-tags <FILE> | playlist <FILE>
@@ -41,6 +42,10 @@ struct Options {
     output: Option<PathBuf>,
     preset: Option<Preset>,
     timeout: Option<u64>,
+    playlist_items: Option<String>,
+    with_settings_cookies: bool,
+    with_settings_extra_args: bool,
+    run_completion_hook: bool,
 }
 
 fn parse_options(command: &str, args: &[String]) -> Result<Options, Failure> {
@@ -54,7 +59,31 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, Failure> {
     };
     while let Some(option) = args.next() {
         match option.as_str() {
-            "--playlist" if !options.playlist => options.playlist = true,
+            "--playlist" if !options.playlist && options.playlist_items.is_none() => {
+                options.playlist = true
+            }
+            "--playlist-items"
+                if options.playlist_items.is_none()
+                    && !options.playlist
+                    && command == "download" =>
+            {
+                let raw = value(option, args.next())?;
+                options.playlist_items =
+                    Some(validate_playlist_items(&raw).ok_or_else(|| {
+                        (2, "Playlist items must look like 1,3,5-8.".to_string())
+                    })?);
+            }
+            "--with-settings-cookies" if !options.with_settings_cookies && command != "plan" => {
+                options.with_settings_cookies = true
+            }
+            "--with-settings-extra-args"
+                if !options.with_settings_extra_args && command == "download" =>
+            {
+                options.with_settings_extra_args = true
+            }
+            "--run-completion-hook" if !options.run_completion_hook && command == "download" => {
+                options.run_completion_hook = true
+            }
             "--output" if options.output.is_none() && command != "inspect" => {
                 options.output = Some(value(option, args.next())?.into());
             }
@@ -234,9 +263,18 @@ fn run(args: &[String]) -> Result<Value, Failure> {
     }
     let options = parse_options(command, rest)?;
     let mut settings = read_settings()?;
-    settings.allow_playlists = options.playlist;
-    settings.cookies_from_browser.clear();
-    settings.extra_args.clear();
+    settings.allow_playlists = options.playlist || options.playlist_items.is_some();
+    if !options.with_settings_cookies {
+        settings.cookies_from_browser.clear();
+    }
+    if !options.with_settings_extra_args {
+        settings.extra_args.clear();
+    }
+    let completion_hook = if options.run_completion_hook {
+        settings.post_download_command.trim().to_string()
+    } else {
+        String::new()
+    };
     let preset = options
         .preset
         .or_else(|| preset_for_url(url, &settings))
@@ -246,8 +284,11 @@ fn run(args: &[String]) -> Result<Value, Failure> {
     settings.filename_template = Settings::default().filename_template;
     let output = std::path::absolute(options.output.as_ref().unwrap_or(&settings.download_folder))
         .map_err(|e| (2, format!("Invalid output folder: {e}")))?;
-    let plan =
-        json!({ "url": url, "preset": preset, "playlist": options.playlist, "output": output });
+    let plan = json!({ "url": url, "preset": preset, "playlist": options.playlist,
+        "playlistItems": options.playlist_items, "output": output,
+        "settingsCookies": options.with_settings_cookies,
+        "settingsExtraArgs": options.with_settings_extra_args,
+        "completionHook": options.run_completion_hook });
     if command == "plan" {
         return Ok(plan);
     }
@@ -288,14 +329,17 @@ fn run(args: &[String]) -> Result<Value, Failure> {
         return serde_json::from_slice(&result.stdout)
             .map_err(|e| (4, format!("yt-dlp produced invalid metadata: {e}")));
     }
-    let spec = spec.arg("--no-overwrites").args(build_download_args_full(
-        &settings,
-        preset,
-        url,
-        false,
-        Some(options.playlist),
-        Some(&output),
-    ));
+    let spec = spec
+        .arg("--no-overwrites")
+        .args(build_download_args_selected(
+            &settings,
+            preset,
+            url,
+            false,
+            Some(options.playlist),
+            Some(&output),
+            options.playlist_items.as_deref(),
+        ));
     let mut files = Vec::<PathBuf>::new();
     let mut pending = Vec::new();
     let mut collect_path = |line: &[u8]| {
@@ -332,7 +376,35 @@ fn run(args: &[String]) -> Result<Value, Failure> {
             ),
         ));
     }
-    Ok(json!({ "plan": plan, "files": files, "fileListPossiblyTruncated": files.len() == 10_000 }))
+    let mut hook_error: Option<String> = None;
+    if !completion_hook.is_empty() {
+        if let Some(file) = files.first() {
+            let dir = file
+                .parent()
+                .map(|d| d.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let title = file
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            match yttraydl::hooks::HookSpec::parse(&completion_hook) {
+                Ok(hook) => {
+                    let hook = hook.expand(&file.to_string_lossy(), &dir, url, &title);
+                    if let Err(e) = std::process::Command::new(&hook.executable)
+                        .args(&hook.args)
+                        .spawn()
+                    {
+                        hook_error = Some(format!("Completion hook failed: {e}"));
+                    }
+                }
+                Err(e) => hook_error = Some(e),
+            }
+        }
+    }
+    Ok(
+        json!({ "plan": plan, "files": files, "fileListPossiblyTruncated": files.len() == 10_000,
+        "completionHookError": hook_error }),
+    )
 }
 
 fn main() -> ExitCode {

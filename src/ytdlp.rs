@@ -221,6 +221,65 @@ pub fn build_download_args_full(
     playlist_override: Option<bool>,
     output_dir: Option<&std::path::Path>,
 ) -> Vec<String> {
+    build_download_args_selected(
+        settings,
+        preset,
+        url,
+        use_archive,
+        playlist_override,
+        output_dir,
+        None,
+    )
+}
+
+/// Validate a yt-dlp `--playlist-items` selection ("1,3,5-8").
+/// Returns the normalized selection, or `None` when the text is
+/// not a safe selection: only digits, commas and single ranges,
+/// at most 200 characters, item numbers 1..=100000, ranges ascending.
+pub fn validate_playlist_items(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() || text.len() > 200 {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for part in text.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            return None;
+        }
+        if let Some((a, b)) = part.split_once('-') {
+            let a: u32 = a.trim().parse().ok()?;
+            let b: u32 = b.trim().parse().ok()?;
+            if a == 0 || b == 0 || a > 100_000 || b > 100_000 || a > b {
+                return None;
+            }
+            parts.push(format!("{a}-{b}"));
+        } else {
+            let n: u32 = part.parse().ok()?;
+            if n == 0 || n > 100_000 {
+                return None;
+            }
+            parts.push(n.to_string());
+        }
+    }
+    Some(parts.join(","))
+}
+
+/// `build_download_args_full` plus an optional per-item playlist
+/// selection. A valid selection implies the whole-playlist path
+/// with `--playlist-items` restricting which items download; an
+/// invalid selection is ignored (never passed to yt-dlp raw).
+#[allow(clippy::too_many_arguments)]
+pub fn build_download_args_selected(
+    settings: &Settings,
+    preset: Preset,
+    url: &str,
+    use_archive: bool,
+    playlist_override: Option<bool>,
+    output_dir: Option<&std::path::Path>,
+    playlist_items: Option<&str>,
+) -> Vec<String> {
+    let playlist_items = playlist_items.and_then(validate_playlist_items);
     // Machine-parseable, line-at-a-time progress; resume partial
     // downloads instead of restarting them; don't let a page's own
     // timestamps confuse file sorting.
@@ -304,7 +363,11 @@ pub fn build_download_args_full(
         args.push(Settings::archive_path().to_string_lossy().to_string());
     }
 
-    if playlist_override.unwrap_or(settings.allow_playlists) {
+    if let Some(items) = &playlist_items {
+        args.push("--yes-playlist".into());
+        args.push("--playlist-items".into());
+        args.push(items.clone());
+    } else if playlist_override.unwrap_or(settings.allow_playlists) {
         args.push("--yes-playlist".into());
     } else {
         args.push("--no-playlist".into());
@@ -1129,6 +1192,42 @@ mod tests {
         );
         assert_eq!(split_extra_args(""), Vec::<String>::new());
         assert_eq!(split_extra_args("  --a  'b c' "), vec!["--a", "b c"]);
+    }
+
+    #[test]
+    fn playlist_items_validation_and_args() {
+        assert_eq!(
+            validate_playlist_items("1, 3,5-8").as_deref(),
+            Some("1,3,5-8")
+        );
+        assert_eq!(validate_playlist_items(" 2 ").as_deref(), Some("2"));
+        for bad in [
+            "", "0", "3-1", "1,,2", "1; rm", "abc", "1-", "-3", "100001", "1 - x",
+        ] {
+            assert_eq!(validate_playlist_items(bad), None, "{bad}");
+        }
+        let args = build_download_args_selected(
+            &Settings::default(),
+            Preset::Best,
+            "https://example.com/list",
+            false,
+            None,
+            None,
+            Some("2,4-5"),
+        );
+        let pos = args.iter().position(|a| a == "--playlist-items").unwrap();
+        assert_eq!(args[pos + 1], "2,4-5");
+        assert!(args.contains(&"--yes-playlist".to_string()));
+        let args = build_download_args_selected(
+            &Settings::default(),
+            Preset::Best,
+            "https://example.com/list",
+            false,
+            None,
+            None,
+            Some("1;evil"),
+        );
+        assert!(!args.iter().any(|a| a.contains("evil")));
     }
 
     #[test]

@@ -1294,34 +1294,20 @@ impl App {
             }
             egui::vec2(430.0, h)
         };
-        let pos = match self.settings.popup_position {
-            PopupPosition::BottomRight => bottom_right(ctx, size, 0.0),
-            PopupPosition::TopRight => {
-                let mon = monitor_size(ctx);
-                egui::pos2((mon.x - size.x - 12.0).max(0.0), 12.0)
-            }
-            PopupPosition::TopLeft => egui::pos2(12.0, 12.0),
-            PopupPosition::BottomLeft => {
-                let mon = monitor_size(ctx);
-                egui::pos2(12.0, (mon.y - size.y - 12.0).max(0.0))
-            }
-            PopupPosition::Center => {
-                let mon = monitor_size(ctx);
-                egui::pos2(
-                    ((mon.x - size.x) / 2.0).max(0.0),
-                    ((mon.y - size.y) / 2.0).max(0.0),
-                )
-            }
-            PopupPosition::NearCursor => match platform::cursor_position() {
-                Some((x, y)) => {
-                    let mon = monitor_size(ctx);
-                    egui::pos2(
-                        (x + 14.0).min((mon.x - size.x - 4.0).max(0.0)),
-                        (y + 14.0).min((mon.y - size.y - 4.0).max(0.0)),
-                    )
-                }
-                None => bottom_right(ctx, size, 0.0),
-            },
+        // Multi-monitor placement: the work area of the monitor
+        // containing the cursor (converted from physical pixels to
+        // egui points with the current scale factor), falling back
+        // to the primary monitor size the old code used.
+        let pos = {
+            let ppp = ctx.pixels_per_point().max(0.5);
+            let mon = monitor_size(ctx);
+            let work = platform::cursor_monitor_work_area()
+                .map(|(x, y, w, h)| (x / ppp, y / ppp, w / ppp, h / ppp))
+                .unwrap_or((0.0, 0.0, mon.x, mon.y));
+            let cursor = platform::cursor_position().map(|(x, y)| (x / ppp, y / ppp));
+            let (x, y) =
+                platform::place_popup(work, (size.x, size.y), self.settings.popup_position, cursor);
+            egui::pos2(x, y)
         };
         let mut action = Action::None;
         let mut interacted = false;

@@ -443,10 +443,17 @@ pub struct Settings {
     pub popup_timeout_secs: u64,
 }
 
+/// Current settings schema version. v1 was the implicit
+/// serde-defaults format shipped through v0.14.0; v2 stamps the
+/// version explicitly and runs the same normalization. Future
+/// field changes must add a step in `Settings::migrate` instead
+/// of relying on defaults alone.
+pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            schema_version: 1,
+            schema_version: CURRENT_SCHEMA_VERSION,
             monitoring_enabled: true,
             tray_icon_visible: true,
             start_with_windows: false,
@@ -583,6 +590,7 @@ impl Settings {
         };
         match serde_json::from_str::<Settings>(&text) {
             Ok(mut s) => {
+                s.migrate();
                 s.normalize();
                 s
             }
@@ -599,8 +607,22 @@ impl Settings {
     pub fn from_json(text: &str) -> Result<Self, String> {
         let mut s: Settings =
             serde_json::from_str(text).map_err(|e| format!("not a valid settings file: {e}"))?;
+        s.migrate();
         s.normalize();
         Ok(s)
+    }
+
+    /// Explicit upward migration, run on every load/import before
+    /// normalization. Each step upgrades one version and stamps the
+    /// next; a file from a newer version is left untouched (its
+    /// unknown fields are ignored by serde, known fields still load).
+    fn migrate(&mut self) {
+        if self.schema_version == 0 {
+            self.schema_version = 1;
+        }
+        if self.schema_version == 1 {
+            self.schema_version = 2;
+        }
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -741,6 +763,25 @@ mod tests {
         let back: Settings = serde_json::from_str(r#"{"monitoring_enabled":false}"#).unwrap();
         assert!(!back.monitoring_enabled);
         assert!(back.tray_icon_visible); // default filled in
+    }
+
+    #[test]
+    fn v1_settings_migrate_to_current_schema() {
+        let mut s: Settings =
+            serde_json::from_str(r#"{"schema_version":1,"monitoring_enabled":false}"#).unwrap();
+        s.migrate();
+        assert_eq!(s.schema_version, CURRENT_SCHEMA_VERSION);
+        assert!(!s.monitoring_enabled);
+        let mut legacy: Settings = serde_json::from_str(r#"{}"#).unwrap();
+        legacy.migrate();
+        assert_eq!(legacy.schema_version, CURRENT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn newer_schema_version_is_not_downgraded() {
+        let mut s: Settings = serde_json::from_str(r#"{"schema_version":99}"#).unwrap();
+        s.migrate();
+        assert_eq!(s.schema_version, 99);
     }
 
     #[test]

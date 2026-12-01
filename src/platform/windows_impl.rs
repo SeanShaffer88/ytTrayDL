@@ -947,6 +947,35 @@ pub fn fatal_error_box(title: &str, message: &str) {
     }
 }
 
+pub fn cursor_monitor_work_area() -> Option<(f32, f32, f32, f32)> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    // SAFETY: POINT is an integer record; GetCursorPos writes it only on success.
+    unsafe {
+        let mut p: windows_sys::Win32::Foundation::POINT = std::mem::zeroed();
+        if GetCursorPos(&mut p) == 0 {
+            return None;
+        }
+        let monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        if monitor.is_null() {
+            return None;
+        }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let rc = info.rcWork;
+        Some((
+            rc.left as f32,
+            rc.top as f32,
+            (rc.right - rc.left) as f32,
+            (rc.bottom - rc.top) as f32,
+        ))
+    }
+}
+
 pub fn cursor_position() -> Option<(f32, f32)> {
     // SAFETY: POINT is an integer record and GetCursorPos receives a live
     // writable pointer; fields are read only on success.

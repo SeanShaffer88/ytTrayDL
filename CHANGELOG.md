@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## 0.15.0 — Review fixes
+
+- **Multi-monitor popup placement.** The download popup now
+  positions inside the work area of the monitor containing the
+  cursor, in DPI-converted points, instead of always using the
+  primary monitor's size. Physical mixed-DPI behaviour remains
+  unverified.
+- **Playlist item selection.** The download argument builder
+  accepts a validated `--playlist-items` selection
+  (`build_download_args_selected` / `validate_playlist_items`);
+  the CLI exposes it as `--playlist-items 1,3,5-8`. Invalid
+  selections are rejected, never passed to yt-dlp raw.
+- **CLI parity, opt-in.** `yttraydl-cli download` gains
+  `--with-settings-cookies`, `--with-settings-extra-args` and
+  `--run-completion-hook`. Defaults are unchanged: unattended
+  calls still ignore the user's browser session, extra args and
+  completion hook unless the matching flag is passed.
+- **Hardware encoders labelled experimental** in the converter
+  (labels and warning), matching the empty hardware matrix;
+  software encoding remains the supported default. The Player
+  window likewise states playback is unverified on real
+  desktops.
+- **Settings schema migration.** Settings now carry an explicit
+  migration path (`CURRENT_SCHEMA_VERSION` = 2); v1 and
+  pre-versioning files migrate upward on load/import, and a
+  newer file's version is never downgraded.
+- **Docs.** New `docs/PARITY.md` (single statement of GUI/CLI,
+  yt-dlp-subset and platform limits) and `QUALITY.md` (gate and
+  evidence labels); screenshot capture list refreshed for the
+  current windows.
+
+
 ## 0.14.0 — Compact Command Center and Batch Links
 
 - Match Settings to the main window with a compact header, recessed tabs and section navigation, framed content and anchored page controls; choice menus use bounded pages without scrollbars.

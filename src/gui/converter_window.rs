@@ -156,7 +156,7 @@ impl App {
                             });
                         if state.encoder != VideoEncoder::Software {
                             state.quality = EncodingQuality::EncoderDefault;
-                            ui.label("Hardware requires H.264/HEVC MP4 or MKV, a compatible GPU, driver and ffmpeg build. No automatic fallback.");
+                            ui.label("EXPERIMENTAL \u{2014} hardware encoding is not yet verified on real GPUs (see docs/HARDWARE-ENCODING-MATRIX.md). Requires H.264/HEVC MP4 or MKV, a compatible GPU, driver and ffmpeg build. No automatic fallback; check the output before relying on it.");
                         }
                         ui.add_enabled_ui(state.encoder == VideoEncoder::Software, |ui| {
                         ui.label("Video encoding quality");

@@ -180,9 +180,9 @@ impl VideoEncoder {
     pub fn label(self) -> &'static str {
         match self {
             Self::Software => "Software (default)",
-            Self::Nvenc => "NVIDIA NVENC (H.264 / HEVC)",
-            Self::Qsv => "Intel Quick Sync (H.264 / HEVC)",
-            Self::Amf => "AMD AMF (H.264 / HEVC)",
+            Self::Nvenc => "NVIDIA NVENC (experimental, H.264 / HEVC)",
+            Self::Qsv => "Intel Quick Sync (experimental, H.264 / HEVC)",
+            Self::Amf => "AMD AMF (experimental, H.264 / HEVC)",
         }
     }
     fn codec(self, profile: VideoProfile) -> Result<Option<&'static str>, String> {

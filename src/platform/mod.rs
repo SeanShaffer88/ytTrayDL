@@ -363,6 +363,52 @@ pub fn cursor_position() -> Option<(f32, f32)> {
     }
 }
 
+/// Work area (left, top, width, height, physical pixels) of the
+/// monitor that contains the cursor — the monitor the user is
+/// actively looking at. `None` off Windows or on failure.
+pub fn cursor_monitor_work_area() -> Option<(f32, f32, f32, f32)> {
+    #[cfg(windows)]
+    {
+        windows_impl::cursor_monitor_work_area()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Pure popup placement inside a work area whose origin may not
+/// be (0,0) on multi-monitor setups. All values are in one
+/// coordinate space (the caller converts to egui points first).
+/// Returns the popup's top-left corner, clamped inside `work`.
+pub fn place_popup(
+    work: (f32, f32, f32, f32),
+    size: (f32, f32),
+    position: crate::settings::PopupPosition,
+    cursor: Option<(f32, f32)>,
+) -> (f32, f32) {
+    use crate::settings::PopupPosition::*;
+    let (wx, wy, ww, wh) = work;
+    let (sw, sh) = size;
+    let max_x = wx + (ww - sw - 12.0).max(0.0);
+    let max_y = wy + (wh - sh - 12.0).max(0.0);
+    let (x, y) = match position {
+        BottomRight => (wx + ww - sw - 12.0, wy + wh - sh - 12.0),
+        TopRight => (wx + ww - sw - 12.0, wy + 12.0),
+        TopLeft => (wx + 12.0, wy + 12.0),
+        BottomLeft => (wx + 12.0, wy + wh - sh - 12.0),
+        Center => (wx + (ww - sw) / 2.0, wy + (wh - sh) / 2.0),
+        NearCursor => match cursor {
+            Some((cx, cy)) => (
+                (cx + 14.0).min(wx + (ww - sw - 4.0).max(0.0)),
+                (cy + 14.0).min(wy + (wh - sh - 4.0).max(0.0)),
+            ),
+            None => (wx + ww - sw - 12.0, wy + wh - sh - 12.0),
+        },
+    };
+    (x.clamp(wx, max_x.max(wx)), y.clamp(wy, max_y.max(wy)))
+}
+
 /// Read the current clipboard text on demand (Windows listener
 /// path). On non-Windows dev builds this returns `None`.
 pub fn current_clipboard_text() -> Option<String> {

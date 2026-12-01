@@ -19,6 +19,18 @@ substitute for interactive testing on a physical Windows desktop.
 All items above are **unverified** on physical Windows hardware. Record OS build,
 app version, environment, steps and outcomes when evidence becomes available.
 
+## Code-side review fixes (0.15.0)
+
+- [x] Multi-monitor popup placement uses the cursor monitor's
+  work area (`platform::place_popup`); physical mixed-DPI
+  validation stays in Milestone 1 / the deferred DPI item.
+- [x] Playlist item selection in the library and CLI
+  (`--playlist-items`); a popup item picker remains future work
+  and is stated as such in `docs/PARITY.md`.
+- [x] CLI opt-ins for settings cookies, extra args and the
+  completion hook; hardware encoders and Player labelled
+  experimental/unverified in the UI until evidence exists.
+
 ## Milestone 2 — playback and trimming polish
 
 - [x] Exercise stream-copy trimming with pinned real ffmpeg/ffprobe on hosted

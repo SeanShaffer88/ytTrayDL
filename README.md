@@ -9,15 +9,16 @@ the queue. You can also ask it to watch for links you copy.
 [Download the latest release](https://github.com/SeanShaffer88/ytTrayDL/releases/latest)
 · [Read the user guide](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/USER-GUIDE.md)
 · [Report a problem](https://github.com/SeanShaffer88/ytTrayDL/issues)
+· [What ytTrayDL does and does not cover](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/PARITY.md)
 
 ## Get Started
 
 Choose one download from the release page:
 
-- **Installer:** `ytTrayDL-Setup-v0.14.0-windows-x64.exe`. Run it for a normal
+- **Installer:** `ytTrayDL-Setup-v0.15.0-windows-x64.exe`. Run it for a normal
   Windows installation with Start-menu shortcuts and an uninstaller. You do not
   need administrator access.
-- **Portable:** `ytTrayDL-v0.14.0-windows-x64.zip`. Extract the whole ZIP to a
+- **Portable:** `ytTrayDL-v0.15.0-windows-x64.zip`. Extract the whole ZIP to a
   writable folder and run `yttraydl.exe`. Keep its included files together.
 
 During installation, leave **Download Tools** enabled to reuse available tools

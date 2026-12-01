@@ -151,8 +151,9 @@ rules:
 
 ## Known limitations (current)
 
-- Popup position on multi-monitor setups uses the primary monitor's
-  size; per-monitor placement is a follow-up.
+- Popup position on multi-monitor setups uses the work area of
+  the monitor containing the cursor (0.15.0, `platform::place_popup`);
+  physical mixed-DPI transitions remain unverified.
 - History timestamps render as UTC time-of-day in the Downloads window
   (no datetime dependency); full unix timestamps are in `history.json`.
 - The tray icon is created inside egui's event loop (the documented

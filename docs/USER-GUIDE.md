@@ -224,7 +224,7 @@ click once to show it, click again to hide it.
 
 ## Historical Screenshots
 
-These older captures show earlier layouts, not v0.14.0. The current main window and Settings use compact framed panels and paged controls.
+These older captures show earlier layouts, not v0.15.0. The current main window and Settings use compact framed panels and paged controls.
 
 ![Control panel](screenshots/panel.png)
 
@@ -460,12 +460,17 @@ An explicit download writes media; only one item is selected unless you pass
 `--playlist`. The download result lists reported final files when available.
 
 The console uses the existing tool locations and download settings, including
-quality, container and destination. It ignores browser sign-ins, custom
-yt-dlp arguments/config files, plugins, and post-download commands. It uses
-the built-in filename template and leaves the tray queue, settings, history,
-saved links, and archive unchanged. The history and saved commands only read
-the existing tray records. A separate MCP server is not required to call
-these commands from an AI with terminal access.
+quality, container and destination. For safety it ignores yt-dlp config
+files and plugins, and by default also ignores browser sign-ins, custom
+yt-dlp arguments, and the post-download command — pass
+`--with-settings-cookies`, `--with-settings-extra-args`, or
+`--run-completion-hook` to a download to opt in to exactly that one
+setting. Use `--playlist-items 1,3,5-8` to download selected items of a
+playlist. It uses the built-in filename template and leaves the tray queue,
+settings, history, saved links, and archive unchanged. The history and
+saved commands only read the existing tray records. A separate MCP server
+is not required to call these commands from an AI with terminal access.
+See [PARITY.md](PARITY.md) for the full GUI/CLI comparison.
 
 For local media:
 

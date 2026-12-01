@@ -280,7 +280,7 @@ impl App {
                 if ctx.input(|i| i.viewport().close_requested()) { open = false; }
                 egui::CentralPanel::default().show(ctx, |ui| {
                     ui.heading("Local player");
-                    ui.label("Play local audio and video with a separately installed ffplay.");
+                    ui.label("Play local audio and video with a separately installed ffplay. Playback is not yet verified on real Windows desktops \u{2014} see the roadmap.");
                     if !state.status.is_empty() { ui.add(egui::Label::new(&state.status).truncate()).on_hover_text(&state.status); }
                     let playing = state.receiver.is_some();
                     let busy = playing || state.queue_io.is_some();

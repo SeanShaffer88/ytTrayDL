@@ -31,3 +31,14 @@ screenshot unless he asks again.
 
 Tips: default window sizes (don't maximize), no personal links or
 file paths you wouldn't want public, PNG format.
+
+## Owed for v0.15.0 (2026-12-01 review)
+
+All existing captures predate the v0.14.0 compact main window and
+must be re-captured from a real Windows run of the current build:
+`panel.png`, `popup.png`, `settings.png`, `settings-downloads.png`,
+`settings-domains.png`, `settings-ytdlp.png`, `hide-icon.png`.
+New windows with no capture at all: the Downloads window, the
+Video Encoder, Lyrics & Tags, and the Player. Do not substitute
+rendered or generated images — captures come from SEAN's machine
+only.

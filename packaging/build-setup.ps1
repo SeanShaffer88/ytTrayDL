@@ -22,6 +22,34 @@ $null = New-Item -ItemType Directory -Path $OutputDir -Force
 $OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
 $outFile = Join-Path $OutputDir "ytTrayDL-v$Version-x64-Setup.exe"
 
+# Run the CrimsonInstall tool and parse its --json output. The tool is
+# a GUI-subsystem exe, and capturing its stdout through a PowerShell
+# pipe is unreliable: the pipe can close before the JSON is read (that
+# is what failed the first v0.15.1 release run — the tool died with
+# "failed printing to stdout: The pipe is being closed", the script
+# saw empty output and reported a stamp failure). Redirect stdout and
+# stderr to files via Start-Process -Wait instead; that also yields
+# the tool's real exit code, which a pipe capture of a GUI exe does
+# not guarantee.
+function Invoke-CrimsonJson([string[]]$Arguments) {
+    $tag = [guid]::NewGuid().ToString('N')
+    $stdoutPath = Join-Path ([IO.Path]::GetTempPath()) "crimson-$tag.out"
+    $stderrPath = Join-Path ([IO.Path]::GetTempPath()) "crimson-$tag.err"
+    try {
+        $argLine = ($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+        $proc = Start-Process -FilePath $PackTool -ArgumentList $argLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+        $raw = Get-Content -LiteralPath $stdoutPath -Raw
+        if ($proc.ExitCode -ne 0) {
+            $errText = Get-Content -LiteralPath $stderrPath -Raw
+            throw "CrimsonInstall $($Arguments[0]) failed (exit $($proc.ExitCode)): $errText $raw"
+        }
+        if (-not $raw) { throw "CrimsonInstall $($Arguments[0]) produced no output" }
+        return ($raw | ConvertFrom-Json)
+    } finally {
+        Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # Stage the payload. portable.txt is the portable build's mode marker
 # (src/settings.rs): an installed copy must not carry it, or the app
 # would keep its data next to the exe instead of in %APPDATA%\ytTrayDL.
@@ -33,14 +61,10 @@ try {
     if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
     if (-not (Test-Path -LiteralPath (Join-Path $stage 'yttraydl.exe'))) { throw 'Payload does not contain yttraydl.exe' }
 
-    $packJson = & $PackTool pack --manifest $manifest --payload $stage --stub $StubPath --out $outFile --version $Version --json
-    if ($LASTEXITCODE -ne 0) { throw "CrimsonInstall pack failed: $LASTEXITCODE" }
-    $pack = $packJson | ConvertFrom-Json
-    if (-not $pack.ok -or -not $pack.stamped.version -or -not $pack.stamped.icon) { throw 'Pack did not stamp the project identity' }
+    $pack = Invoke-CrimsonJson @('pack', '--manifest', $manifest, '--payload', $stage, '--stub', $StubPath, '--out', $outFile, '--version', $Version, '--json')
+    if (-not $pack.ok -or -not $pack.stamped.version -or -not $pack.stamped.icon) { throw "Pack did not stamp the project identity (stamped: $($pack.stamped | ConvertTo-Json -Compress))" }
 
-    $inspectJson = & $PackTool inspect $outFile --json
-    if ($LASTEXITCODE -ne 0) { throw "CrimsonInstall inspect failed: $LASTEXITCODE" }
-    $inspect = $inspectJson | ConvertFrom-Json
+    $inspect = Invoke-CrimsonJson @('inspect', $outFile, '--json')
     if (-not $inspect.bundle -or -not $inspect.crc_ok) { throw 'Packed installer failed bundle verification' }
     if ($inspect.program_name -ne 'ytTrayDL' -or $inspect.version -ne $Version -or $inspect.exe_name -ne 'yttraydl.exe') {
         throw "Packed installer identity mismatch: $($inspect.program_name) $($inspect.version) $($inspect.exe_name)"

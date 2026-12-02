@@ -61,27 +61,20 @@ jobs:
         shell: pwsh
         run: |
           ./tools/Export-ReleaseMediaEvidence.ps1 -Root "$env:RUNNER_TEMP/media-evidence" -Provenance "$env:RUNNER_TEMP/field-tools/provenance.json" -Output "media-evidence.json" -Commit $env:GITHUB_SHA -ConverterTestsPassed
-      - name: Install Inno Setup 6.7.1
-        run: choco install innosetup --version=6.7.1 --no-progress --yes
-      - name: Verify Inno compiler engine
+      - name: Download CrimsonInstall packager
         shell: pwsh
         run: |
-          $probeRoot = Join-Path $env:RUNNER_TEMP 'release-inno-probe'
-          $null = New-Item -ItemType Directory -Path $probeRoot
-          $probe = Join-Path $probeRoot 'probe.iss'
-          @'
-          [Setup]
-          AppName=Compiler Version Probe
-          AppVersion=1
-          DefaultDirName={localappdata}\ytTrayDL-Compiler-Probe
-          PrivilegesRequired=lowest
-          CreateAppDir=no
-          Uninstallable=no
-          '@ | Set-Content -LiteralPath $probe -Encoding utf8NoBOM
-          $banner = @(& 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/O$probeRoot" '/Fversion-probe' $probe)
-          $code = $LASTEXITCODE
-          $banner | Write-Output
-          if ($code -ne 0 -or ($banner -join "`n") -notmatch 'Compiler engine version: Inno Setup 6\.7\.1(?:\s|$)') { throw 'Unexpected Inno compiler engine' }
+          $dir = Join-Path $env:RUNNER_TEMP 'crimsoninstall'
+          $null = New-Item -ItemType Directory -Path $dir
+          $base = 'https://github.com/SeanShaffer88/CrimsonInstall/releases/download/v0.6.0'
+          Invoke-WebRequest "$base/CrimsonInstall-v0.6.0-x64-Setup.exe" -OutFile (Join-Path $dir 'CrimsonInstall.exe')
+          Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile (Join-Path $dir 'SHA256SUMS.txt')
+          $line = Get-Content (Join-Path $dir 'SHA256SUMS.txt') | Where-Object { $_ -match 'CrimsonInstall-v0\.6\.0-x64-Setup\.exe$' }
+          if (-not $line) { throw 'CrimsonInstall checksum entry is missing' }
+          $expected = ($line -split '\s+')[0]
+          $actual = (Get-FileHash (Join-Path $dir 'CrimsonInstall.exe') -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw 'CrimsonInstall stub hash mismatch' }
+          "CRIMSON_STUB=$(Join-Path $dir 'CrimsonInstall.exe')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build and verify packages
         shell: pwsh
         run: |
@@ -120,13 +113,11 @@ jobs:
                 if ($insideHash -ne (Get-FileHash $binary -Algorithm SHA256).Hash) { throw 'Portable executable hash mismatch' }
               }
             } finally { $archive.Dispose() }
-            & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/DAppVersion=$version" installer/yttraydl.iss
-            if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-            $setup = "dist/ytTrayDL-Setup-v$version-windows-x64.exe"
+            ./packaging/build-setup.ps1 -PayloadDir portable -Version $version -StubPath $env:CRIMSON_STUB -OutputDir release
+            $setup = "release/ytTrayDL-v$version-x64-Setup.exe"
             if (-not (Test-Path $setup)) { throw 'Expected installer is missing' }
             $setupVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $setup).Path).FileVersion.Trim()
             if ($setupVersion -notmatch "^$([regex]::Escape($version))(?:\.0)?$") { throw "Unexpected installer version: $setupVersion" }
-            Copy-Item $setup release/
             Copy-Item media-evidence.json "release/ytTrayDL-v$version-real-media-evidence.json"
             $files = Get-ChildItem release -File | Sort-Object Name
             if ($files.Count -ne 3) { throw 'Unexpected package inventory' }
@@ -191,7 +182,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json
           python3 -c 'import json,sys; r=json.load(open("run.json")); t=json.load(open("tag.json")); assert r["event"] == "push" and r["head_branch"] == sys.argv[1] and r["head_sha"] == t["object"]["sha"], "Run does not build the release tag"' "$TAG"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" > jobs.json
-          python3 -c 'import json; j=json.load(open("jobs.json"))["jobs"]; assert len(j)==1; s={x["name"]: x["conclusion"] for x in j[0]["steps"]}; assert all(s.get(n)=="success" for n in ("Validate tag and notes", "Run native tests and build release executable", "Resolve hash-pinned real media tools", "Test real converter media", "Run real-media field validation", "Prepare public media evidence", "Verify Inno compiler engine", "Build and verify packages", "Test repair verifier with built packages", "Upload checked packages as build artifacts")), "Release build checks did not pass"'
+          python3 -c 'import json; j=json.load(open("jobs.json"))["jobs"]; assert len(j)==1; s={x["name"]: x["conclusion"] for x in j[0]["steps"]}; assert all(s.get(n)=="success" for n in ("Validate tag and notes", "Run native tests and build release executable", "Resolve hash-pinned real media tools", "Test real converter media", "Run real-media field validation", "Prepare public media evidence", "Download CrimsonInstall packager", "Build and verify packages", "Test repair verifier with built packages", "Upload checked packages as build artifacts")), "Release build checks did not pass"'
           gh run download "$RUN_ID" --name release-packages --dir checked
           RELEASE_URL=$(gh release view "$TAG" --json apiUrl --jq .apiUrl)
           gh api "$RELEASE_URL" > release.json

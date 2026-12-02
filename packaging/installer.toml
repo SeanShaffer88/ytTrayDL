@@ -4,7 +4,7 @@
 # CrimsonInstall stub. Schema: CrimsonInstall docs/AI_PACKAGING.md.
 # Paths (license_file, icon_file) resolve relative to this file.
 program_name = "ytTrayDL"
-version = "0.15.1"
+version = "0.15.2"
 tagline = "A quiet system-tray companion for yt-dlp. Copy a supported link and ytTrayDL offers to download it, or downloads it silently with your defaults."
 exe_name = "yttraydl.exe"
 publisher = "Sean Shaffer"

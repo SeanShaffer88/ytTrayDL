@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-02
+
+- **Installer-only release; the program is unchanged from 0.15.1.**
+  The setup is re-packed with CrimsonInstall v0.7.1, which fixes
+  three installer bugs: the scope choices and checkboxes never held
+  a checked state, so no marks showed and choices were silently
+  ignored at install time (they now register, with bold marks); the
+  packed installer icon was hidden from Windows by a
+  resource-ordering bug in the packager, so the generic icon showed
+  in the title bar and taskbar (fixed); and the welcome screen is
+  cleaned up — tagline under the program name in smaller text that
+  wraps, version on its own line, "View License Agreement" link
+  removed, license button renamed **Read License**, darker crimson
+  accent.
+
 ## [0.15.1] - 2026-12-01
 
 - **Setup packager switched from Inno Setup to CrimsonInstall.**

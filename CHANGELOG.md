@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-01
+
 - **Setup packager switched from Inno Setup to CrimsonInstall.**
   The release workflow now packs the portable payload with
   `packaging/build-setup.ps1` and `packaging/installer.toml` against

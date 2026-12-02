@@ -15,17 +15,16 @@ the queue. You can also ask it to watch for links you copy.
 
 Choose one download from the release page:
 
-- **Installer:** `ytTrayDL-Setup-v0.15.0-windows-x64.exe`. Run it for a normal
+- **Installer:** `ytTrayDL-v0.15.0-x64-Setup.exe`. Run it for a normal
   Windows installation with Start-menu shortcuts and an uninstaller. You do not
-  need administrator access.
+  need administrator access. The installer is built with CrimsonInstall,
+  Sean Shaffer's own setup packager.
 - **Portable:** `ytTrayDL-v0.15.0-windows-x64.zip`. Extract the whole ZIP to a
   writable folder and run `yttraydl.exe`. Keep its included files together.
 
-During installation, leave **Download Tools** enabled to reuse available tools
-and download any missing ones. ytTrayDL uses **yt-dlp** to fetch media and
-**ffmpeg** to merge video and audio or convert files. The ffmpeg download includes
-**ffprobe**, which reads media information. Setup does not update existing tools.
-You can choose **Skip Downloads — Install Offline** and add tools later.
+ytTrayDL uses **yt-dlp** to fetch media and **ffmpeg** to merge video and audio
+or convert files. The ffmpeg download includes **ffprobe**, which reads media
+information.
 
 Open **Settings → Tools** to install missing tools or choose copies you already
 have. Tool downloads need an internet connection; you can see progress and cancel

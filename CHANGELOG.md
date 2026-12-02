@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- **Setup packager switched from Inno Setup to CrimsonInstall.**
+  The release workflow now packs the portable payload with
+  `packaging/build-setup.ps1` and `packaging/installer.toml` against
+  the CrimsonInstall v0.6.0 stub, and the installer asset is renamed
+  to `ytTrayDL-v<Version>-x64-Setup.exe`. `installer/yttraydl.iss`
+  is kept in the tree, superseded. Two Inno-era behaviours are not
+  carried over: the installer no longer downloads yt-dlp/ffmpeg
+  during setup (install tools afterwards in **Settings → Tools**),
+  and the optional desktop shortcuts for the Downloads / Converter /
+  Lyrics and Tags / Player modes are no longer offered. The
+  installed payload no longer includes `portable.txt`, so an
+  installed copy keeps its data in `%APPDATA%\ytTrayDL` as before.
+
 ## 0.15.0 — Review fixes
 
 - **Multi-monitor popup placement.** The download popup now

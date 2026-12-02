@@ -6,3 +6,5 @@
 - An installed copy keeps its data in `%APPDATA%\ytTrayDL`, as before.
 
 The Windows installer and portable ZIP both include the console companion. Local playback needs ffplay if it is not already installed.
+
+(Build note: the first automated release run failed before publishing — the packaging script read the packager's JSON result through a PowerShell pipe, which closed early. The script now reads the result from a file instead, and the release was re-run. Nothing about the program or the installer changed.)

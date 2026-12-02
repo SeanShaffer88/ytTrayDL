@@ -19,7 +19,7 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.version = "1.2.3"
         self.commit = "a" * 40
         self.evidence_name = f"ytTrayDL-v{self.version}-real-media-evidence.json"
-        self.names = [f"ytTrayDL-Setup-v{self.version}-windows-x64.exe", f"ytTrayDL-v{self.version}-windows-x64.zip", self.evidence_name]
+        self.names = [f"ytTrayDL-v{self.version}-x64-Setup.exe", f"ytTrayDL-v{self.version}-windows-x64.zip", self.evidence_name]
         (self.root / self.names[0]).write_bytes(b"setup")
         (self.root / self.names[1]).write_bytes(b"portable")
         self.evidence = {"schemaVersion": 1, "commit": self.commit, "status": "passed", "converterMediaTests": "passed", "scenarios": [{"name": name, "status": "passed"} for name in sorted(verifier.SCENARIOS)]}

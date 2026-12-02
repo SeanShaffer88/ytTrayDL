@@ -1,0 +1,26 @@
+# ytTrayDL — CrimsonInstall packager configuration.
+# Used by packaging/build-setup.ps1 (and the release workflow) to pack the
+# portable payload into ytTrayDL-v<Version>-x64-Setup.exe with the
+# CrimsonInstall stub. Schema: CrimsonInstall docs/AI_PACKAGING.md.
+# Paths (license_file, icon_file) resolve relative to this file.
+program_name = "ytTrayDL"
+version = "0.15.0"
+tagline = "A quiet system-tray companion for yt-dlp. Copy a supported link and ytTrayDL offers to download it, or downloads it silently with your defaults."
+exe_name = "yttraydl.exe"
+publisher = "Sean Shaffer"
+license_file = "../LICENSE"
+icon_file = "../assets/icon.ico"
+install_dir_name = "ytTrayDL"
+default_scope = "user"
+# ytTrayDL is a tray app: offer the startup / tray / minimized choices.
+# Defaults stay off, matching the previous installer's unchecked tasks.
+show_autostart = true
+show_tray = true
+show_minimized = true
+default_desktop = false
+default_start_menu = true
+default_autostart = false
+default_tray = false
+default_minimized = false
+min_windows_build = 10240
+compression = "deflate"

@@ -29,7 +29,7 @@ def digest(path):
 def verify(root, release, version, commit):
     require(re.fullmatch(r"\d+\.\d+\.\d+", version) is not None, "Invalid version")
     require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None, "Invalid commit")
-    setup = f"ytTrayDL-Setup-v{version}-windows-x64.exe"
+    setup = f"ytTrayDL-v{version}-x64-Setup.exe"
     portable = f"ytTrayDL-v{version}-windows-x64.zip"
     evidence_name = f"ytTrayDL-v{version}-real-media-evidence.json"
     expected = {"SHA256SUMS.txt", setup, portable, evidence_name}

@@ -19,13 +19,15 @@ and exact historical candidates.
 
 ## Current installer candidate verification
 
-**Partially verified:** the pinned packager safety patch has host-side synthetic
-file and identity regressions; the redesigned release-package clean and
-previous-stable lifecycle must also pass on the exact GitHub-hosted Windows
-candidate. Existing published v0.15.4 and earlier installers are unchanged and
-retain the documented source-reviewed uninstall risk. Silent hosted execution
-cannot verify interactive wizard use, physical desktop behavior or startup at
-login; see [installer verification](INSTALLER-VERIFICATION.md).
+**Partially verified:** hosted [CI 47643233827](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47643233827)
+passed the release-package clean and v0.15.3-to-candidate upgrade/uninstall
+scenarios for commit `d3a9c52`. A separate non-publishing
+[release build](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47643839011)
+passed its package preflight for the same commit. Existing published v0.15.4
+and earlier installers are unchanged and retain the documented source-reviewed
+uninstall risk. Silent hosted execution cannot verify interactive wizard use,
+physical desktop behavior or startup at login; see
+[installer verification](INSTALLER-VERIFICATION.md).
 
 ## Subsequent hosted validation
 

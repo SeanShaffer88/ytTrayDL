@@ -83,8 +83,12 @@ removing the program. The clean case also checks uninstall, refusal to reinstall
 into a now-foreign folder without consent, explicit reinstall, and a second
 uninstall. These tests use only synthetic files on disposable GitHub-hosted
 Windows runners; they do not exercise interactive wizard choices, actual login
-startup or a physical desktop. Exact-head hosted results are required before
-claiming these scenarios passed.
+startup or a physical desktop. Hosted [CI 47643233827](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47643233827)
+passed both release-package scenarios for commit `d3a9c52`, upgrading the
+published v0.15.3 installer to a v0.15.4 candidate. The separate
+[release workflow](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47643839011)
+passed its package preflight for that commit in non-publishing mode. Later
+candidate changes require their own hosted verification.
 
 ### Unreleased packager changes
 

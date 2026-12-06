@@ -27,6 +27,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not apply CrimsonInstall safety patch.' 
 # or untested fallback stub.
 Push-Location $Source
 try {
+    # This is native Windows Clippy, so it also checks the patched Win32 path.
+    $logBase = Join-Path ([IO.Path]::GetTempPath()) "crimson-clippy-$([guid]::NewGuid().ToString('N'))"
+    $clippyOut = "$logBase.out"
+    $clippyErr = "$logBase.err"
+    $cargo = (Get-Command cargo -CommandType Application -ErrorAction Stop).Source
+    $clippy = Start-Process -FilePath $cargo -ArgumentList 'clippy --locked --all-targets -- -D warnings' -WorkingDirectory $Source -Wait -NoNewWindow -PassThru -RedirectStandardOutput $clippyOut -RedirectStandardError $clippyErr
+    $details = (@(Get-Content -LiteralPath $clippyOut -Tail 45) + @(Get-Content -LiteralPath $clippyErr -Tail 45)) -join "`n"
+    if ($details) { Write-Host $details }
+    if ($clippy.ExitCode -ne 0) {
+        $annotation = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+        Write-Host "::error title=CrimsonInstall Windows Clippy::$annotation"
+        throw "Patched CrimsonInstall Windows Clippy failed: $($clippy.ExitCode)"
+    }
     & cargo test --locked --test yttraydl_uninstall_regressions
     if ($LASTEXITCODE -ne 0) { throw 'CrimsonInstall safety regression tests failed.' }
     & cargo build --release --locked --target x86_64-pc-windows-gnu --bin crimsoninstall

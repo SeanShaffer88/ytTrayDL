@@ -63,6 +63,12 @@ tests and hosted jobs do not close these items.
   installer changed in 0.15.1; its interactive steps in the
   [installer checklist](docs/INSTALLER-VERIFICATION.md) remain open, and the
   older hosted evidence does not qualify it.
+- [ ] Restore meaningful previous-stable hosted coverage for the current release
+  installer while retaining the legacy Inno coverage. The retained gate failed
+  before installing its v0.15.1 baseline in
+  [47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270);
+  its candidate and baseline assumptions differ from release packaging, as
+  detailed in the installer checklist. No current-installer upgrade is verified.
 - [x] Verify the release packaging preflight with sanitized real-media evidence
   and checksums: hosted [45542474505](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/45542474505)
   passed for commit `4a5b9b8` (workflow dispatch, no publication).

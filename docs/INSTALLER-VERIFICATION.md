@@ -44,5 +44,18 @@ passed these scenarios for commit `e588cb5`. These silent tests cannot establish
 interactive wizard or physical desktop behaviour, or qualify the current release
 installer. Historical baseline jobs remain separate regression tests.
 
+### Current hosted gate limitation
+
+The retained `previous-stable` job failed in hosted
+[47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270)
+for commit `b5d9137`, before it installed a baseline. It selected v0.15.1 but
+expected an Inno-named installer; the published v0.15.1 Setup was built with
+CrimsonInstall v0.6.0. The job also builds an Inno candidate and assumes Inno
+command-line options, registration, shortcuts and uninstall semantics. Changing
+only the asset name would not test a valid upgrade. The gate remains enabled;
+reconciling it with the current release installer and qualifying that upgrade
+are still open work. The other hosted installer jobs in that run exercised Inno,
+not the release installer.
+
 The GitHub release API and published checksum are from the same repository and
 do not provide independent authentication of the old installer.

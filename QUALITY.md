@@ -25,6 +25,11 @@ verification.
 - **Unverified:** interactive player controls, module launch/shortcut forwarding,
   hotkey recovery and accessibility — `ROADMAP.md` Milestone 1 and the
   [interactive checklist](docs/INTERACTIVE-VERIFICATION.md).
+- **Unverified:** the current CrimsonInstall install/upgrade/uninstall lifecycle.
+  The retained previous-stable hosted gate failed before installing its baseline
+  in [47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270);
+  its Inno assumptions and release-packaging mismatch are documented in the
+  [installer checklist](docs/INSTALLER-VERIFICATION.md).
 - Hardware-encoding matrix is empty; hardware encoders are
   labelled experimental in the UI until it is filled —
   `docs/HARDWARE-ENCODING-MATRIX.md`.

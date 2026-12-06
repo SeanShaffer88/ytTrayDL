@@ -36,9 +36,9 @@ for an empty editor, never overwrites new text, and expires on successful
 submission. No draft or backup is added to persisted settings or logs.
 
 The outer main window and Settings do not scroll. Only the text editor has a
-bounded local scroll viewport for longer batches. All six shortcuts and the
-submit controls remain outside that viewport. Theme values and saved preferences
-are retained.
+bounded local scroll viewport for longer batches. Core navigation, the Local
+tools menu trigger and the submit controls remain outside that viewport. Theme
+values and saved preferences are retained.
 
 Verification uses pure parser/admission tests and the actual egui renderer:
 600×450 and 480×420 logical sizes, pixels-per-point 1–2, long multiline inputs,

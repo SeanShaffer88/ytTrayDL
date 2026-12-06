@@ -54,9 +54,11 @@ keyboard, display, screen-reader or GPU testing.
 - [ ] With the app stopped and again with an existing instance running, exercise
   `--show`, `--downloads`, `--converter`, `--tags` and `--player`. Check the
   intended window, existing-instance forwarding, focus, tray behavior and state
-  retention. Test a manually created shortcut if desired; current release Setup
-  does not offer separate module shortcuts. Test legacy installer shortcuts only
-  when they actually exist.
+  retention.
+- [ ] Create and activate Windows shortcuts for each of the four module arguments
+  above, with the executable path quoted and the argument after it. Test each
+  with the app stopped and already running. Current release Setup does not offer
+  separate module shortcuts; also test legacy installer shortcuts if present.
 - [ ] Hide the main window and tray icon using the confirmation; physically press
   Ctrl+Alt+G, then separately test `--show`/relaunch. Record registration
   conflicts, foreground focus and whether the tray icon is restored.

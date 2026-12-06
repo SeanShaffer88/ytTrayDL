@@ -141,6 +141,153 @@ fn every_settings_row_renders_within_its_allocated_height_and_width() {
     );
 }
 
+#[test]
+fn active_ytdlp_status_fits_the_reserved_row_with_large_text_and_a_long_path() {
+    for width in [600.0, 480.0, 400.0] {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let ctx = context(scale);
+            let bin = Some((
+                format!("C:/fixture/{}/yt-dlp.exe", "long-directory/".repeat(15)),
+                "ytTrayDL-managed copy".to_owned(),
+                "2026.11.23".to_owned(),
+            ));
+            let mut settings = settings_fixture();
+            let mut actual = egui::Rect::NOTHING;
+            let mut available = egui::Rect::NOTHING;
+            let mut reserved = 0.0;
+            frame(&ctx, egui::vec2(width, 400.0), |ui| {
+                available = ui.available_rect_before_wrap();
+                reserved = row_height("ytdlp-status")
+                    * (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0);
+                actual = ui
+                    .scope(|ui| {
+                        render_row(
+                            ui,
+                            "ytdlp-status",
+                            &mut settings,
+                            &mut SettingsOutcome::default(),
+                            false,
+                            &bin,
+                            &tools_fixture(),
+                            false,
+                            &mut false,
+                        );
+                    })
+                    .response
+                    .rect;
+            });
+            assert!(
+                actual.right() <= available.right() + 0.5 && actual.height() <= reserved + 0.5,
+                "width={width} scale={scale} actual={actual:?} reserved={reserved} available={available:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn tool_path_copy_explains_empty_paths_and_never_copies_an_empty_string() {
+    let long_path = format!("C:/fixtures/{}/yt-dlp.exe", "long-directory/".repeat(15));
+    for (path, copy_label) in [
+        ("", "Copy custom yt-dlp path"),
+        (long_path.as_str(), "Copy custom yt-dlp path"),
+        ("", "Copy custom ffmpeg path"),
+        (
+            "C:/fixtures/media tools/ffmpeg.exe",
+            "Copy custom ffmpeg path",
+        ),
+        ("C:/fixtures/active/yt-dlp.exe", "Copy active yt-dlp path"),
+    ] {
+        let ctx = context(1.0);
+        ctx.enable_accesskit();
+        let draw = |events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(480.0, 200.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        tool_path_row(ui, path, copy_label);
+                    });
+                },
+            )
+        };
+        draw(Vec::new());
+        let snapshot = draw(Vec::new());
+        let nodes = &snapshot.platform_output.accesskit_update.unwrap().nodes;
+        if path.is_empty() {
+            assert!(nodes.iter().any(|(_, node)| {
+                node.label().or_else(|| node.value()) == Some("Automatic (no custom path)")
+            }));
+        }
+        let node = &nodes
+            .iter()
+            .find(|(_, node)| node.label() == Some(copy_label))
+            .expect("path copy has a distinct accessible label")
+            .1;
+        assert_eq!(node.is_disabled(), path.is_empty());
+        let bounds = node.bounds().expect("path copy button bounds");
+        let pos = egui::pos2(
+            ((bounds.x0 + bounds.x1) / 2.0) as f32,
+            ((bounds.y0 + bounds.y1) / 2.0) as f32,
+        );
+        draw(vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        let output = draw(vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        let copies: Vec<_> = output
+            .platform_output
+            .commands
+            .into_iter()
+            .filter_map(|command| match command {
+                egui::OutputCommand::CopyText(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        if path.is_empty() {
+            assert!(
+                copies.is_empty(),
+                "empty paths must not overwrite the clipboard"
+            );
+        } else {
+            assert_eq!(copies, vec![path.to_owned()]);
+        }
+    }
+}
+
+#[test]
+fn tool_clear_rows_exist_only_for_configured_paths() {
+    let mut settings = Settings::default();
+    settings.ytdlp_path.clear();
+    settings.ffmpeg_path.clear();
+    assert!(!rows(3, 0, &settings).contains(&"ytdlp-clear"));
+    assert!(!rows(3, 1, &settings).contains(&"ffmpeg-clear"));
+
+    settings.ytdlp_path = "C:/fixtures/yt-dlp.exe".into();
+    assert!(rows(3, 0, &settings).contains(&"ytdlp-clear"));
+    assert!(!rows(3, 1, &settings).contains(&"ffmpeg-clear"));
+
+    settings.ffmpeg_path = "C:/fixtures/ffmpeg.exe".into();
+    settings.ytdlp_path.clear();
+    assert!(!rows(3, 0, &settings).contains(&"ytdlp-clear"));
+    assert!(rows(3, 1, &settings).contains(&"ffmpeg-clear"));
+}
+
 fn operation(id: u64) -> ToolOperation {
     ToolOperation {
         id,

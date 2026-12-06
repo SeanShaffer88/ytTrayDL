@@ -2335,7 +2335,7 @@ struct ToolsUi {
     pub current_version: Option<String>,
 }
 
-fn tool_path_row(ui: &mut egui::Ui, path: &str) {
+fn tool_path_row(ui: &mut egui::Ui, path: &str, copy_label: &str) {
     ui.horizontal(|ui| {
         let button = ui
             .painter()
@@ -2349,20 +2349,40 @@ fn tool_path_row(ui: &mut egui::Ui, path: &str) {
             + 2.0 * ui.spacing().button_padding.x
             + 8.0;
         let width = (ui.available_width() - button - ui.spacing().item_spacing.x).max(1.0);
+        let height = (ui.text_style_height(&egui::TextStyle::Button)
+            + 2.0 * ui.spacing().button_padding.y)
+            .max(ui.spacing().interact_size.y);
+        let has_path = !path.is_empty();
+        let displayed = if has_path {
+            path
+        } else {
+            "Automatic (no custom path)"
+        };
         ui.add_sized(
-            [width, 20.0],
+            [width, height],
             egui::Label::new(
-                egui::RichText::new(path)
+                egui::RichText::new(displayed)
                     .monospace()
                     .small()
                     .color(TEXT_DIM),
             )
             .truncate(),
         )
-        .on_hover_text(path);
-        if ui
-            .small_button("Copy")
-            .on_hover_text("Copy full tool path")
+        .on_hover_text(displayed);
+        let copy = ui.add_enabled(has_path, egui::Button::new("Copy"));
+        copy.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                has_path && ui.is_enabled(),
+                copy_label,
+            )
+        });
+        if copy
+            .on_hover_text(if has_path {
+                "Copy full tool path"
+            } else {
+                "No custom path to copy; use Choose… to set one"
+            })
             .clicked()
         {
             ui.ctx().copy_text(path.to_owned());

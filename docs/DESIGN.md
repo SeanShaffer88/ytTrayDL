@@ -2,14 +2,20 @@
 
 ## Current download-focused UI
 
+**Partially verified (v0.15.3 rendering only):** user-provided captures show the
+main window, Everyday General/Downloads/Tools and Advanced Tools in the states
+pictured in the [README](../README.md#screenshots). They do not establish behavior,
+OS version, DPI transitions or the rendering of later code changes.
+
 **Unverified:** interactive Windows behavior for the revised main navigation,
-missing-tool setup shortcut, Everyday/Advanced Settings and accessible clipboard
-switches. Headless regression tests cover intended rendering, navigation and
-state preservation but cannot establish native focus, UI Automation, screen
-reader behavior or real tool installation. The [interactive checklist](INTERACTIVE-VERIFICATION.md)
-and [roadmap](../ROADMAP.md) track the remaining work. The release installer
-since 0.15.1 does not install media tools; older Inno evidence below applies
-only to that superseded installer and exact historical candidates.
+missing-tool setup shortcut, Everyday/Advanced Settings, path-copy corrections
+and accessible clipboard switches. Headless regression tests cover intended
+rendering, navigation and state preservation but cannot establish native focus,
+UI Automation, screen reader behavior or real tool installation. The
+[interactive checklist](INTERACTIVE-VERIFICATION.md) and [roadmap](../ROADMAP.md)
+track the remaining work. The release installer since 0.15.1 does not install
+media tools; older Inno evidence below applies only to that superseded installer
+and exact historical candidates.
 
 ## Subsequent hosted validation
 

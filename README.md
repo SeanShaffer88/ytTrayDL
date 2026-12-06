@@ -11,6 +11,32 @@ the queue. You can also ask it to watch for links you copy.
 · [Report a problem](https://github.com/SeanShaffer88/ytTrayDL/issues)
 · [What ytTrayDL does and does not cover](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/PARITY.md)
 
+## Screenshots
+
+The main window puts link entry, download defaults and the queue within reach.
+These user-provided captures show v0.15.3; personal paths are redacted and
+the later tool-path and navigation changes are not pictured. The portable ZIP
+omits the image files; [view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
+
+![ytTrayDL main window with a link editor and download controls](docs/screenshots/v0.15.3-main.png)
+
+<details>
+<summary>See Settings screenshots</summary>
+
+| General | Downloads |
+| --- | --- |
+| ![Everyday General settings for monitoring, tray and notifications](docs/screenshots/v0.15.3-settings-general.png) | ![Everyday Download settings for folder, quality and subtitles](docs/screenshots/v0.15.3-settings-downloads.png) |
+
+| Everyday Tools | Advanced Tools: yt-dlp |
+| --- | --- |
+| ![Everyday Tools settings for yt-dlp and ffmpeg](docs/screenshots/v0.15.3-settings-tools.png) | ![Advanced Tools settings for yt-dlp and update checks](docs/screenshots/v0.15.3-settings-advanced-ytdlp.png) |
+
+**Advanced Tools: ffmpeg and data**
+
+![Advanced Tools settings for ffmpeg and data management](docs/screenshots/v0.15.3-settings-advanced-ffmpeg.png)
+
+</details>
+
 ## Get Started
 
 Choose one download from the release page:
@@ -74,8 +100,9 @@ to bring it back. Closing the main window follows the close action you choose in
 Settings opens with everyday **General**, **Downloads** and **Tools** controls.
 Select **Advanced** for site rules, filenames, limits, automation, data management
 and the other power-user options; **Everyday** returns to the shorter view. Hidden
-settings and rules still apply, and switching views does not reset them. Use the
-section menu and Previous/Next buttons to reach controls without scrolling.
+settings and rules still apply, and switching views does not reset them. Use
+**Jump to** where shown, the Rules choices or Previous/Next to reach controls
+without scrolling.
 
 ## Work With Local Media
 

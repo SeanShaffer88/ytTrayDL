@@ -46,6 +46,11 @@ keyboard, display, screen-reader or GPU testing.
   advanced controls, then return to **Everyday**. Check that saved preferences,
   custom formats, paths and unfinished rule drafts are not silently changed.
   Repeat with tool progress visible and at the display scales used in the test.
+- [ ] In Tools with no custom paths, confirm both show automatic selection and
+  their Copy actions are disabled without changing the test clipboard. Choose
+  synthetic existing tools, copy each full path, and clear one override without
+  changing the other. Check that **Jump to** reaches the selected section even
+  when a page contains multiple sections.
 - [ ] With only the keyboard, navigate the main controls and **Local tools…**,
   open each local window and return to Downloads. Check visible focus, activation
   and escape/close behavior. Verify the paste editor's Enter and Ctrl+Enter

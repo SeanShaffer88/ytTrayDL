@@ -541,6 +541,140 @@ fn everyday_view_hides_power_controls_but_keeps_custom_formats_and_tool_paths() 
 }
 
 #[test]
+fn default_tool_paths_fit_together_without_invisible_clear_rows() {
+    let size = egui::vec2(600.0, 640.0);
+    let mut fixture = PolishFixture::new();
+    set_advanced_mode(&fixture.ctx, false);
+    fixture.tab = 3;
+    fixture.settings.ytdlp_path.clear();
+    fixture.settings.ffmpeg_path.clear();
+    fixture.draw(size, Vec::new(), 0);
+    let frame = fixture.draw(size, Vec::new(), 0);
+    assert!(frame.names.iter().any(|(name, _)| name == "Jump to"));
+    let pages: Vec<_> = frame
+        .names
+        .iter()
+        .filter(|(name, _)| name.starts_with("Page "))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert!(
+        !pages.is_empty() && pages.iter().all(|page| *page == "Page 1 of 1"),
+        "pages={pages:?}, chrome={:?}",
+        frame.chrome
+    );
+    assert!(frame
+        .names
+        .iter()
+        .any(|(name, _)| name == "Copy custom yt-dlp path"));
+    assert!(frame
+        .names
+        .iter()
+        .any(|(name, _)| name == "Copy custom ffmpeg path"));
+    let automatic: Vec<_> = frame
+        .names
+        .iter()
+        .filter(|(name, _)| name == "Automatic (no custom path)")
+        .map(|(_, rect)| rect.center().y)
+        .collect();
+    assert!(
+        automatic
+            .iter()
+            .any(|first| automatic.iter().any(|second| (first - second).abs() > 1.0)),
+        "both tool paths should show automatic selection: {automatic:?}"
+    );
+    assert!(!frame
+        .names
+        .iter()
+        .any(|(name, _)| name.starts_with("Clear custom ")));
+}
+
+#[test]
+fn clearing_one_custom_tool_path_preserves_the_other() {
+    let size = egui::vec2(900.0, 900.0);
+    let mut fixture = PolishFixture::new();
+    set_advanced_mode(&fixture.ctx, false);
+    fixture.tab = 3;
+    let ffmpeg = fixture.settings.ffmpeg_path.clone();
+    fixture.draw(size, Vec::new(), 0);
+    fixture.draw(size, Vec::new(), 0);
+    fixture.click(size, "Clear custom yt-dlp path", 0);
+    let frame = fixture.draw(size, Vec::new(), 0);
+    assert!(fixture.settings.ytdlp_path.as_os_str().is_empty());
+    assert_eq!(fixture.settings.ffmpeg_path, ffmpeg);
+    assert!(!frame
+        .names
+        .iter()
+        .any(|(name, _)| name == "Clear custom yt-dlp path"));
+    assert!(frame
+        .names
+        .iter()
+        .any(|(name, _)| name == "Clear custom ffmpeg path"));
+}
+
+#[test]
+fn adding_one_tool_override_keeps_focus_on_the_other_tool() {
+    for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+        for advanced in [false, true] {
+            let mut fixture = PolishFixture::new();
+            set_advanced_mode(&fixture.ctx, advanced);
+            fixture.tab = 3;
+            fixture.settings.ytdlp_path.clear();
+            fixture.anchors[3] = visible_flat_rows(3, &fixture.settings, advanced)
+                .iter()
+                .position(|(_, row)| *row == "ffmpeg-path")
+                .unwrap();
+            fixture.draw(size, Vec::new(), 0);
+            let frame = fixture.draw(size, Vec::new(), 0);
+            let copy = frame
+                .names
+                .iter()
+                .find(|(name, _)| name == "Copy custom ffmpeg path")
+                .expect("initial ffmpeg path copy control")
+                .1;
+            let mut reached_copy = false;
+            for _ in 0..32 {
+                fixture.draw(
+                    size,
+                    vec![egui::Event::Key {
+                        key: egui::Key::Tab,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                    0,
+                );
+                let focused = fixture
+                    .ctx
+                    .memory(|memory| memory.focused())
+                    .and_then(|id| fixture.ctx.read_response(id));
+                if focused.is_some_and(|response| copy.contains(response.rect.center())) {
+                    reached_copy = true;
+                    break;
+                }
+            }
+            assert!(
+                reached_copy,
+                "could not focus ffmpeg copy at {size:?}, advanced={advanced}"
+            );
+            let focus = fixture.ctx.memory(|memory| memory.focused());
+            let ffmpeg = fixture.settings.ffmpeg_path.clone();
+            fixture.settings.ytdlp_path = "C:/fixtures/new-yt-dlp.exe".into();
+            let frame = fixture.draw(size, Vec::new(), 0);
+            let rect = frame
+                .names
+                .iter()
+                .find(|(name, _)| name == "Copy custom ffmpeg path")
+                .expect("focused ffmpeg control must stay on the visible page")
+                .1;
+            assert_eq!(fixture.ctx.memory(|memory| memory.focused()), focus);
+            assert!(frame.chrome.inner.expand(0.5).contains_rect(rect));
+            assert_eq!(fixture.settings.ffmpeg_path, ffmpeg);
+        }
+    }
+}
+
+#[test]
 fn actual_mode_switches_preserve_preferences_and_all_rule_drafts() {
     for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
         for progress in 0..=2 {
@@ -653,7 +787,7 @@ fn setup_shortcut_overrides_a_previously_focused_tool_row() {
             let copy = frame
                 .names
                 .iter()
-                .find(|(name, _)| name == "Copy")
+                .find(|(name, _)| name == "Copy custom yt-dlp path")
                 .expect("yt-dlp path copy control")
                 .1;
             let mut focused_copy = false;

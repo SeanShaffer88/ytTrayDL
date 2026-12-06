@@ -69,6 +69,11 @@ tests and hosted jobs do not close these items.
   [47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270);
   its candidate and baseline assumptions differ from release packaging, as
   detailed in the installer checklist. No current-installer upgrade is verified.
+- [ ] Address and test the current uninstaller's in-directory data-safety risk.
+  Source review of the pinned CrimsonInstall v0.7.1 indicates that uninstall
+  removes the installation directory's contents, including unrelated files.
+  Keep user files outside that directory; actual released-binary behavior is
+  unverified. See the [warning](docs/INSTALLER-VERIFICATION.md#uninstall-data-safety).
 - [x] Verify the release packaging preflight with sanitized real-media evidence
   and checksums: hosted [45542474505](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/45542474505)
   passed for commit `4a5b9b8` (workflow dispatch, no publication).

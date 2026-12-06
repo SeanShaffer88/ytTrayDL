@@ -99,7 +99,12 @@ use the network. Clicking **Search** in Lyrics & Tags sends the entered song tit
 and artist to LRCLIB to look for lyrics.
 
 A normal installation stores settings, history and managed tools in
-`%APPDATA%\ytTrayDL`. Uninstalling keeps this data and your downloaded media.
+`%APPDATA%\ytTrayDL`, separate from the application folder. **Before uninstalling,
+move or back up any personal files inside the installation folder.** The current
+release uninstaller may remove everything in that folder, including downloaded
+media and other files you placed there. Keep downloads outside it. See the
+[installer verification notes](docs/INSTALLER-VERIFICATION.md#uninstall-data-safety).
+
 The portable ZIP stores app data in `ytTrayDL-data` beside the executable through
 its included `portable.txt` marker. Keep that folder if you move or back up the app.
 

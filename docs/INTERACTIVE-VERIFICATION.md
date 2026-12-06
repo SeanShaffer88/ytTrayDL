@@ -16,7 +16,9 @@ keyboard, display, screen-reader or GPU testing.
   portable copy with its `portable.txt` marker for isolation. Do not delete or
   overwrite a real user's settings, tools, media or clipboard data. Keep any
   PATH changes limited to the test process. Test a normal installation separately;
-  its app data belongs in `%APPDATA%\ytTrayDL`, not the portable folder.
+  its app data belongs in `%APPDATA%\ytTrayDL`, not the portable folder. Use an
+  empty test install directory; the current uninstaller may remove its entire
+  contents, as explained in the [installer warning](INSTALLER-VERIFICATION.md#uninstall-data-safety).
 - Use only media you have permission to test. Tool installation requires an
   explicit action and network access. Media downloads also need the network and
   can start when a link is copied if auto-download is enabled; keep it disabled

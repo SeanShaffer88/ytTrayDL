@@ -132,9 +132,10 @@ case. In Media & playback options, you can
 explicitly save or replace one queue, append its entries later, or delete the
 saved queue. Saving records file paths in `player-queue.json` in the normal or
 portable app data folder; it does not save media or automatically resume
-playback. The queue is otherwise session-only, and app data is retained on
-uninstall. Playback
-uses a separate ffplay window: Space pauses, arrows seek, 9/0 adjust volume and
+playback. The queue is otherwise session-only. A normal installation stores app
+data separately from the application folder; see the
+[uninstall data-safety warning](INSTALLER-VERIFICATION.md#uninstall-data-safety).
+Playback uses a separate ffplay window: Space pauses, arrows seek, 9/0 adjust volume and
 M mutes. Closing that playback window advances the queue; closing the manager
 does not stop playback. The starting volume applies when each track starts.
 Use Save player options and Restore player options to explicitly store or
@@ -275,7 +276,11 @@ that summary does not establish physical hardware or interactive GUI behaviour:
 - **Installer** — `ytTrayDL-vX.Y.Z-x64-Setup.exe`: a per-user installation is
   available without admin rights, with a Start-menu shortcut and uninstaller.
   The current release installer does not download media tools or offer separate
-  module desktop shortcuts. Settings and history remain in `%APPDATA%\ytTrayDL`.
+  module desktop shortcuts. Settings and history normally live separately in
+  `%APPDATA%\ytTrayDL`. **Keep personal files and downloads outside the chosen
+  install folder:** the uninstaller may remove everything inside it. Move or
+  back up any such files before uninstalling; see the
+  [data-safety warning](INSTALLER-VERIFICATION.md#uninstall-data-safety).
 - **Portable zip** — `ytTrayDL-vX.Y.Z-windows-x64.zip`: extract the entire ZIP
   into a writable folder and run `yttraydl.exe`. Its `portable.txt` marker keeps
   app data under `ytTrayDL-data` beside the executable.
@@ -357,13 +362,15 @@ hide icon, About, Exit.
 | `yttraydl.exe --background` | Start in the tray without opening the panel (used by Start-with-Windows). |
 | `yttraydl.exe https://…` | Treat the URL like a copied link (opens the download popup). |
 
-**Your data** — everything lives in `%APPDATA%\ytTrayDL`:
+**Your data** — a normal installation keeps app data in `%APPDATA%\ytTrayDL`:
 `settings.json`, `download-archive.txt` (yt-dlp's already-downloaded
 list), `history.json`, `saved.json` (Saved-for-later links),
 `watch.json` (channel-watcher state), `yttraydl.log` (diagnostics),
 and `bin\` (the managed yt-dlp/ffmpeg copies). Portable mode moves
-all of it into a `ytTrayDL-data` folder beside the exe when a
-`portable.txt` file sits next to it.
+this app data into a `ytTrayDL-data` folder beside the exe when a
+`portable.txt` file sits next to it. Keep personal files and download folders
+outside an installed app's directory; the current release uninstaller may remove
+all files and subfolders inside that directory, not just the program's files.
 
 ## Window geometry module
 

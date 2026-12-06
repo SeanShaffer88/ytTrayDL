@@ -15,6 +15,9 @@
   headless coverage and an interactive Windows verification checklist. Actual
   Windows accessibility, player controls, shortcuts and hardware encoding remain
   unverified. The current release installer still does not download media tools.
++- Document a source-reviewed uninstall data-safety risk in the current release
++  installer: personal files inside its installation folder may be removed.
++  Installer behavior was not changed or interactively verified here.
 
 ## [0.15.2] - 2026-12-02
 

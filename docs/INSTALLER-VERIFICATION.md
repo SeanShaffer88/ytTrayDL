@@ -11,8 +11,11 @@ CrimsonInstall and does not download media tools; the older
 - [ ] Clean per-user install: verify launch, shortcuts and tool discovery.
 - [ ] Upgrade from the previous stable release: verify launch, settings and
   user data survive; check the candidate and baseline versions.
-- [ ] Uninstall and reinstall: verify application-owned files and registration
-  are removed as intended while settings, tools and user files are preserved.
+- [ ] Uninstall and reinstall: verify application files and registration are
+  removed as intended and that settings, tools and user files **outside** the
+  installation directory are preserved. In a disposable test directory only,
+  use a synthetic unrelated file to record whether in-directory content is also
+  removed; see the source-reviewed warning below. Never use real user files.
 - [ ] Install without network access; confirm current release Setup does not
   provision media tools, then open the app and verify its missing-tool guidance.
 - [ ] Run `yttraydl.exe --provision-tools all --report C:\ExistingFolder\new-report.json`
@@ -27,6 +30,19 @@ provide separate automated evidence. The candidate release workflow attaches a s
 Hosted preflight [45547968517](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/45547968517)
 passed for commit `e588cb5`; actual tagged publication and draft repair remain
 unverified.
+
+## Uninstall data safety
+
+**Source-reviewed risk; released-binary and interactive behavior unverified.**
+The [v0.15.2 release workflow](https://github.com/SeanShaffer88/ytTrayDL/blob/v0.15.2/.github/workflows/release.yml#L64-L77)
+pins CrimsonInstall v0.7.1. The
+[v0.7.1 uninstaller source](https://github.com/SeanShaffer88/CrimsonInstall/blob/37181d9665a143a54c0f52ee88a169f9e7296f57/src/install.rs#L535-L549)
+iterates over the chosen installation directory and removes its contents,
+including subdirectories, without limiting removal to installer-owned files.
+Personal files or downloads placed there may therefore be deleted on uninstall.
+Keep them outside that directory, and move or back them up before uninstalling.
+The normal app-data directory is separate, but do not choose it as the installation
+directory. This source review does not substitute for testing the released binary.
 
 ## Historical hosted Inno automation
 

@@ -539,9 +539,12 @@ validation. Filtering changes only the view, not playback order.
 
 Optional saved player queue: **Unverified** interactively on Windows. Tests
 cover bounded versioned storage, overwrite and invalid-file handling. Storage is
-explicitly requested, keeps paths but not media, and is not auto-loaded; app data
-is retained on uninstall. GUI lifecycle, inaccessible media and portable-mode
-storage still require interactive Windows validation.
+explicitly requested, keeps paths but not media, and is not auto-loaded. A normal
+installation stores app data outside the application folder; current installer
+uninstall behavior has not been verified, and its
+[data-safety warning](INSTALLER-VERIFICATION.md#uninstall-data-safety) applies.
+GUI lifecycle, inaccessible media and portable-mode storage still require
+interactive Windows validation.
 
 Local player: **Unverified** on Windows and no real ffplay playback has been
 run in the development sandbox. An isolated Linux harness covers queue bounds,

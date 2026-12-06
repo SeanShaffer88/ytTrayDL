@@ -67,28 +67,27 @@ impl DownloadFolderChoice {
     }
 }
 
-/// Compare lexical paths without touching potentially unavailable network
-/// folders. Windows drive letters and ASCII path components are ordinarily
-/// case-insensitive; Path's component iteration also normalizes separators.
+/// Compare lexical paths without touching potentially unavailable network folders.
+#[cfg(not(windows))]
+fn same_folder(first: &Path, second: &Path) -> bool {
+    first == second
+}
+
+/// Windows drive letters and ASCII path components are ordinarily
+/// case-insensitive; component iteration also normalizes separators.
+#[cfg(windows)]
 fn same_folder(first: &Path, second: &Path) -> bool {
     if first == second {
         return true;
     }
-    #[cfg(windows)]
-    {
-        let mut first = first.components();
-        let mut second = second.components();
-        loop {
-            match (first.next(), second.next()) {
-                (Some(a), Some(b)) if a.as_os_str().eq_ignore_ascii_case(b.as_os_str()) => {}
-                (None, None) => return true,
-                _ => return false,
-            }
+    let mut first = first.components();
+    let mut second = second.components();
+    loop {
+        match (first.next(), second.next()) {
+            (Some(a), Some(b)) if a.as_os_str().eq_ignore_ascii_case(b.as_os_str()) => {}
+            (None, None) => return true,
+            _ => return false,
         }
-    }
-    #[cfg(not(windows))]
-    {
-        false
     }
 }
 

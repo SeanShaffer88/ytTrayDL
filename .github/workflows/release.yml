@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
       - name: Validate tag and notes
         shell: pwsh
         run: |
@@ -61,20 +63,17 @@ jobs:
         shell: pwsh
         run: |
           ./tools/Export-ReleaseMediaEvidence.ps1 -Root "$env:RUNNER_TEMP/media-evidence" -Provenance "$env:RUNNER_TEMP/field-tools/provenance.json" -Output "media-evidence.json" -Commit $env:GITHUB_SHA -ConverterTestsPassed
-      - name: Download CrimsonInstall packager
+      - name: Check out pinned CrimsonInstall source
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/CrimsonInstall
+          ref: 37181d9665a143a54c0f52ee88a169f9e7296f57
+          path: crimson-src
+      - name: Build patched CrimsonInstall packager
         shell: pwsh
         run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'crimsoninstall'
-          $null = New-Item -ItemType Directory -Path $dir
-          $base = 'https://github.com/SeanShaffer88/CrimsonInstall/releases/download/v0.7.1'
-          Invoke-WebRequest "$base/CrimsonInstall-v0.7.1-x64-Setup.exe" -OutFile (Join-Path $dir 'CrimsonInstall.exe')
-          Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile (Join-Path $dir 'SHA256SUMS.txt')
-          $line = Get-Content (Join-Path $dir 'SHA256SUMS.txt') | Where-Object { $_ -match 'CrimsonInstall-v0\.7\.1-x64-Setup\.exe$' }
-          if (-not $line) { throw 'CrimsonInstall checksum entry is missing' }
-          $expected = ($line -split '\s+')[0]
-          $actual = (Get-FileHash (Join-Path $dir 'CrimsonInstall.exe') -Algorithm SHA256).Hash.ToLower()
-          if ($actual -ne $expected) { throw 'CrimsonInstall stub hash mismatch' }
-          "CRIMSON_STUB=$(Join-Path $dir 'CrimsonInstall.exe')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          ./packaging/build-crimson-stub.ps1 -Source crimson-src -Destination "$env:RUNNER_TEMP/crimsoninstall.exe"
+          "CRIMSON_STUB=$env:RUNNER_TEMP/crimsoninstall.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build and verify packages
         shell: pwsh
         run: |
@@ -182,7 +181,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json
           python3 -c 'import json,sys; r=json.load(open("run.json")); t=json.load(open("tag.json")); assert r["event"] == "push" and r["head_branch"] == sys.argv[1] and r["head_sha"] == t["object"]["sha"], "Run does not build the release tag"' "$TAG"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" > jobs.json
-          python3 -c 'import json; j=json.load(open("jobs.json"))["jobs"]; assert len(j)==1; s={x["name"]: x["conclusion"] for x in j[0]["steps"]}; assert all(s.get(n)=="success" for n in ("Validate tag and notes", "Run native tests and build release executable", "Resolve hash-pinned real media tools", "Test real converter media", "Run real-media field validation", "Prepare public media evidence", "Download CrimsonInstall packager", "Build and verify packages", "Test repair verifier with built packages", "Upload checked packages as build artifacts")), "Release build checks did not pass"'
+          python3 -c 'import json; j=json.load(open("jobs.json"))["jobs"]; assert len(j)==1; s={x["name"]: x["conclusion"] for x in j[0]["steps"]}; assert all(s.get(n)=="success" for n in ("Validate tag and notes", "Run native tests and build release executable", "Resolve hash-pinned real media tools", "Test real converter media", "Run real-media field validation", "Prepare public media evidence", "Build patched CrimsonInstall packager", "Build and verify packages", "Test repair verifier with built packages", "Upload checked packages as build artifacts")), "Release build checks did not pass"'
           gh run download "$RUN_ID" --name release-packages --dir checked
           RELEASE_URL=$(gh release view "$TAG" --json apiUrl --jq .apiUrl)
           gh api "$RELEASE_URL" > release.json

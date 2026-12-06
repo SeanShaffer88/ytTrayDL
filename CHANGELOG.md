@@ -5,6 +5,11 @@
 - Offer **Set as Default** beside the download popup's folder picker when a
   different folder is selected. The default changes only when the option is
   checked and **Download** is clicked; otherwise the folder is for that download.
+- Exercise the published previous-stable installer against the actual release
+  packaging in CI. The unreleased packager retains the uninstaller's project
+  identity and removes recorded files rather than sweeping the install folder.
+  Already-published installers, including v0.15.4, are unchanged; keep personal
+  files outside their installation folders.
 
 ## [0.15.4] - 2026-12-06
 

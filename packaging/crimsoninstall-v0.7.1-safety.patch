@@ -1,0 +1,474 @@
+diff --git a/src/bundle.rs b/src/bundle.rs
+index cee1369..8ae9bca 100644
+--- a/src/bundle.rs
++++ b/src/bundle.rs
+@@ -259,7 +259,5 @@ pub fn has_bundle(bytes: &[u8]) -> bool {
+-/// The bytes to copy as `Uninstall.exe` for a running installer: when
+-/// the running exe is a PACKED installer (valid bundle footer), only
+-/// its stub prefix — everything before the bundle, i.e. the (stamped)
+-/// stub — is copied; uninstall reads `install.json` + the registry and
+-/// never the bundle, so the copy stays small. A template-mode exe (no
+-/// bundle) is copied whole. Any footer-parse oddity falls back to the
+-/// full bytes: an install must never fail over this.
++/// Keep the packed project's configuration when copying the uninstaller.
++/// The stamped PE resources do not affect `config::active()`: stripping the
++/// bundle makes the copied exe fall back to the stub's SampleApp config and
++/// clean up the wrong Windows registration and shortcuts. Copy the complete
++/// installer so the installed uninstaller has the same project identity.
+@@ -267,4 +265 @@ pub fn uninstaller_bytes(self_bytes: &[u8]) -> Vec<u8> {
+-    match find_bundle(self_bytes) {
+-        Some(found) => self_bytes[..found.stub_len].to_vec(),
+-        None => self_bytes.to_vec(),
+-    }
++    self_bytes.to_vec()
+diff --git a/src/install.rs b/src/install.rs
+index f5b495b..667d46b 100644
+--- a/src/install.rs
++++ b/src/install.rs
+@@ -378,7 +378,3 @@ pub fn perform_install_full(
+-        // The uninstaller is this same binary, copied in as
+-        // Uninstall.exe. A PACKED installer copies only its stub
+-        // prefix (v0.6.0): uninstall reads install.json + the registry
+-        // and never the bundle, so the copy omits it. Template-mode
+-        // installs (no bundle) copy the whole file, as before; any
+-        // read failure falls back to a plain copy — never fail an
+-        // install over this.
++        // Keep the packed project config in Uninstall.exe; PE resource
++        // stamping alone does not change the runtime configuration. Fail the
++        // install rather than registering a missing or truncated uninstaller.
+@@ -387,8 +383,2 @@ pub fn perform_install_full(
+-            match fs::read(self_exe) {
+-                Ok(bytes) => {
+-                    let _ = fs::write(&uninst, crate::bundle::uninstaller_bytes(&bytes));
+-                }
+-                Err(_) => {
+-                    let _ = fs::copy(self_exe, &uninst);
+-                }
+-            }
++            let bytes = fs::read(self_exe)?;
++            fs::write(&uninst, crate::bundle::uninstaller_bytes(&bytes))?;
+@@ -499,0 +490,98 @@ pub fn perform_uninstall(
++// The install record is user-writable. Never follow a reparse point or trust
++// a recorded filename to escape the installation directory. These checks run
++// on the complete list before any removal is attempted.
++fn is_link_or_reparse(meta: &fs::Metadata) -> bool {
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::MetadataExt;
++        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
++        meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
++    }
++    #[cfg(not(windows))]
++    {
++        meta.file_type().is_symlink()
++    }
++}
++
++fn safe_component(value: &str) -> bool {
++    !value.is_empty()
++        && value != "."
++        && value != ".."
++        && !value.ends_with(['.', ' '])
++        && !value
++            .chars()
++            .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
++}
++
++fn checked_owned_path(root: &Path, relative: &str) -> io::Result<PathBuf> {
++    let bad_path = || {
++        io::Error::new(
++            io::ErrorKind::InvalidData,
++            format!("unsafe install record path: {relative:?}"),
++        )
++    };
++    let parts: Vec<&str> = relative.split('/').collect();
++    if parts.iter().any(|part| !safe_component(part))
++        || (parts.len() == 1
++            && (relative.eq_ignore_ascii_case("install.json")
++                || relative.eq_ignore_ascii_case("Uninstall.exe")))
++    {
++        return Err(bad_path());
++    }
++    let mut path = root.to_path_buf();
++    for (index, part) in parts.iter().enumerate() {
++        path.push(part);
++        match fs::symlink_metadata(&path) {
++            Ok(meta) => {
++                if is_link_or_reparse(&meta)
++                    || (index + 1 < parts.len() && !meta.is_dir())
++                    || (index + 1 == parts.len() && !meta.is_file())
++                {
++                    return Err(bad_path());
++                }
++            }
++            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
++            Err(e) => return Err(e),
++        }
++    }
++    Ok(path)
++}
++
++fn checked_uninstall_files(
++    cfg: &InstallerConfig,
++    scope: Scope,
++    plan: &UninstallPlan,
++) -> io::Result<Vec<PathBuf>> {
++    let invalid = || {
++        io::Error::new(
++            io::ErrorKind::InvalidData,
++            "missing or inconsistent install.json; refusing unsafe uninstall",
++        )
++    };
++    let root_meta = fs::symlink_metadata(&plan.install_dir)?;
++    if is_link_or_reparse(&root_meta) || !root_meta.is_dir() {
++        return Err(invalid());
++    }
++    let record_path = plan.install_dir.join("install.json");
++    let record_meta = fs::symlink_metadata(&record_path)?;
++    if is_link_or_reparse(&record_meta) || !record_meta.is_file() {
++        return Err(invalid());
++    }
++    let text = fs::read_to_string(record_path)?;
++    let record = parse_install_json(&text).ok_or_else(invalid)?;
++    if !plan.has_record
++        || record.program_name != cfg.program_name
++        || record.exe_name != cfg.exe_name
++        || record.scope != scope.as_str()
++        || !record.files.iter().any(|file| file == &cfg.exe_name)
++        || plan.shortcut_names.iter().any(|name| !safe_component(name))
++    {
++        return Err(invalid());
++    }
++    record
++        .files
++        .iter()
++        .map(|file| checked_owned_path(&plan.install_dir, file))
++        .collect()
++}
++
+@@ -518,0 +607,11 @@ pub fn perform_uninstall_store(
++        let files = checked_uninstall_files(cfg, scope, &plan)?;
++        // Remove only files named by a validated install record. In
++        // particular, never sweep the directory: it may contain downloads or
++        // other files the user created after installation.
++        for path in &files {
++            match fs::remove_file(path) {
++                Ok(()) => {}
++                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
++                Err(e) => return Err(e),
++            }
++        }
+@@ -536,11 +635,9 @@ pub fn perform_uninstall_store(
+-        if dir.exists() {
+-            // Remove everything except a running Uninstall.exe copy,
+-            // which the platform layer schedules for deletion on exit.
+-            if let Ok(rd) = fs::read_dir(&dir) {
+-                for entry in rd.flatten() {
+-                    let p = entry.path();
+-                    if p.is_dir() {
+-                        let _ = fs::remove_dir_all(&p);
+-                    } else if p.file_name().map(|n| n != "Uninstall.exe").unwrap_or(true) {
+-                        let _ = fs::remove_file(&p);
+-                    }
++        fs::remove_file(dir.join("install.json"))?;
++        // Only remove now-empty payload parent directories, deepest first.
++        // Never recursively remove a folder containing user-created content.
++        let mut parents = Vec::new();
++        for path in &files {
++            let mut parent = path.parent();
++            while let Some(p) = parent {
++                if p == dir {
++                    break;
+@@ -547,0 +645,2 @@ pub fn perform_uninstall_store(
++                parents.push(p.to_path_buf());
++                parent = p.parent();
+@@ -549 +647,0 @@ pub fn perform_uninstall_store(
+-            let _ = fs::remove_dir(&dir);
+@@ -550,0 +649,6 @@ pub fn perform_uninstall_store(
++        parents.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
++        parents.dedup();
++        for parent in parents {
++            let _ = fs::remove_dir(parent);
++        }
++        let _ = fs::remove_dir(&dir);
+@@ -557,2 +661,2 @@ pub fn perform_uninstall_store(
+-/// lives next to the program it describes. Uninstall sweeps the whole
+-/// folder, so nothing lingers after removal.
++/// lives next to the program it describes. The optional log is not part of
++/// the payload record and is retained when the program is uninstalled.
+@@ -646 +750,11 @@ pub mod platform {
+-            let _ = fs::remove_dir_all(programs.join(&cfg.program_name));
++            let folder = programs.join(&cfg.program_name);
++            // Preserve unrelated links/files in the program's Start menu
++            // folder, and never follow a replaced junction or symlink.
++            if let Ok(meta) = fs::symlink_metadata(&folder) {
++                if meta.is_dir() && !is_link_or_reparse(&meta) {
++                    for name in &plan.shortcut_names {
++                        let _ = fs::remove_file(folder.join(format!("{name}.lnk")));
++                    }
++                    let _ = fs::remove_dir(&folder);
++                }
++            }
+@@ -650 +764,17 @@ pub mod platform {
+-        win::schedule_self_delete(&dir.join("Uninstall.exe"));
++        // Never schedule the reusable install path for deletion at reboot:
++        // an intervening reinstall could create a new Uninstall.exe there.
++        // If the running file can be moved to a unique temporary path, only
++        // that retired copy is scheduled. Otherwise it remains in place.
++        let old = dir.join("Uninstall.exe");
++        let stamp = std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH)
++            .map(|d| d.as_nanos())
++            .unwrap_or_default();
++        let retired = std::env::temp_dir().join(format!(
++            "{}-retired-uninstaller-{}-{stamp}.exe",
++            cfg.program_name,
++            std::process::id()
++        ));
++        if !retired.exists() && fs::rename(&old, &retired).is_ok() {
++            win::schedule_self_delete(&retired);
++        }
+diff --git a/src/lib.rs b/src/lib.rs
+index e0e286b..65f88a2 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -2395,11 +2395,5 @@ pub fn uninstall_plan_text(plan: &UninstallPlan) -> String {
+-    if plan.has_record {
+-        s.push_str(&format!(
+-            "  - Install folder {} ({} recorded files, plus install.json and Uninstall.exe)\n",
+-            plan.install_dir.display(),
+-            plan.files.len()
+-        ));
+-    } else {
+-        s.push_str(&format!(
+-            "  - Install folder {} (no install.json found; the whole folder goes)\n",
+-            plan.install_dir.display()
+-        ));
++    if !plan.has_record {
++        s.push_str(
++            "  - Nothing: install.json is missing or invalid; uninstall will refuse to proceed\n",
++        );
++        return s;
+@@ -2406,0 +2401,5 @@ pub fn uninstall_plan_text(plan: &UninstallPlan) -> String {
++    s.push_str(&format!(
++        "  - {} recorded files in {} and install.json\n  - The uninstaller will be retired if Windows permits\n",
++        plan.files.len(),
++        plan.install_dir.display()
++    ));
+@@ -2447 +2446 @@ pub fn uninstall_plan_text(plan: &UninstallPlan) -> String {
+-    s.push_str("\nWill NOT be removed:\n  - Anything outside the install folder\n  - Your documents, settings, or data stored elsewhere\n");
++    s.push_str("\nWill NOT be removed:\n  - Unrecorded files in the install folder\n  - Anything outside the install folder\n  - Your documents, settings, or data stored elsewhere\n");
+diff --git a/tests/v06_tests.rs b/tests/v06_tests.rs
+index 44c653c..1c5b966 100644
+--- a/tests/v06_tests.rs
++++ b/tests/v06_tests.rs
+@@ -3 +3 @@
+-//! pristine identity, and the slim Uninstall.exe for packed installs.
++//! pristine identity, and identity-preserving Uninstall.exe for packed installs.
+@@ -397 +397 @@ fn entries() -> Vec<(String, Vec<u8>)> {
+-fn packed_stamped_end_to_end_and_slim_uninstaller() {
++fn packed_stamped_end_to_end_and_identity_preserving_uninstaller() {
+@@ -433,2 +433,2 @@ fn packed_stamped_end_to_end_and_slim_uninstaller() {
+-    // Install from the packed bytes, with the packed exe as self_exe:
+-    // Uninstall.exe must be the slim stamped-stub prefix.
++    // Install from the packed bytes, with the packed exe as self_exe.
++    // The uninstaller must retain the runtime project configuration.
+@@ -458,0 +459,2 @@ fn packed_stamped_end_to_end_and_slim_uninstaller() {
++    assert_eq!(uninst, packed, "uninstaller retains the project bundle");
++    assert!(find_bundle(&uninst).is_some());
+@@ -460,2 +462,2 @@ fn packed_stamped_end_to_end_and_slim_uninstaller() {
+-        uninst, stamped_stub,
+-        "slim uninstaller = stamped stub prefix"
++        source_from_bytes(&uninst).expect("uninstall config").0,
++        cfg2
+@@ -463,3 +465 @@ fn packed_stamped_end_to_end_and_slim_uninstaller() {
+-    assert!(uninst.len() < packed.len());
+-    assert!(find_bundle(&uninst).is_none());
+-    // The slim copy still carries the stamped identity.
++    // The copied setup also retains the stamped PE identity.
+@@ -468 +468 @@ fn packed_stamped_end_to_end_and_slim_uninstaller() {
+-    // Uninstall completes (the slim copy is the same operations).
++    // Uninstall completes using the project configuration.
+diff --git a/tests/yttraydl_uninstall_regressions.rs b/tests/yttraydl_uninstall_regressions.rs
+new file mode 100644
+index 0000000..434d7c8
+--- /dev/null
++++ b/tests/yttraydl_uninstall_regressions.rs
+@@ -0,0 +1,177 @@
++//! Downstream installer safety regressions. All files are synthetic and live
++//! under a unique temporary directory; no real user application data is used.
++use crimsoninstall::bundle::{build_packed, source_from_bytes, uninstaller_bytes};
++use crimsoninstall::install::{perform_uninstall, InstallLog, InstallOptions};
++use crimsoninstall::{install_json, parse_config, InstallerConfig, Scope};
++use std::fs;
++use std::path::PathBuf;
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++static NEXT: AtomicUsize = AtomicUsize::new(0);
++
++struct Fixture {
++    root: PathBuf,
++    install: PathBuf,
++    cfg: InstallerConfig,
++}
++
++impl Fixture {
++    fn new() -> Self {
++        let id = format!(
++            "{}-{}",
++            std::process::id(),
++            NEXT.fetch_add(1, Ordering::Relaxed)
++        );
++        let root = std::env::temp_dir().join(format!("yttraydl-installer-test-{id}"));
++        fs::create_dir(&root).expect("new temporary fixture");
++        let install = root.join("install");
++        fs::create_dir(&install).unwrap();
++        let cfg = parse_config(&format!(
++            "program_name = \"ytTrayDLTest-{id}\"\nversion = \"1.2.3\"\nexe_name = \"widget.exe\"\ndefault_desktop = false\ndefault_start_menu = false\n"
++        ))
++        .unwrap();
++        fs::write(install.join("widget.exe"), b"owned program").unwrap();
++        Self { root, install, cfg }
++    }
++
++    fn record(&self, paths: &[&str]) {
++        let files = paths.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
++        let opts = InstallOptions::from_config(&self.cfg);
++        fs::write(
++            self.install.join("install.json"),
++            install_json(&self.cfg, &opts, &self.install, &files, &[]),
++        )
++        .unwrap();
++    }
++
++    fn uninstall(&self, scope: Scope) -> std::io::Result<PathBuf> {
++        perform_uninstall(
++            &self.cfg,
++            scope,
++            &self.root,
++            &self.root,
++            Some(&self.install),
++            false,
++            &mut InstallLog::new(None),
++        )
++    }
++}
++
++impl Drop for Fixture {
++    fn drop(&mut self) {
++        let _ = fs::remove_dir_all(&self.root);
++    }
++}
++
++#[test]
++fn copied_uninstaller_retains_the_packed_project_identity() {
++    let f = Fixture::new();
++    let packed = build_packed(
++        b"synthetic-stub",
++        &f.cfg,
++        "license",
++        &[("widget.exe".into(), b"synthetic-payload".to_vec())],
++    )
++    .unwrap();
++    let copied = uninstaller_bytes(&packed);
++    let (active_cfg, _, _) = source_from_bytes(&copied).expect("copied exe has project config");
++    assert_eq!(active_cfg, f.cfg);
++    assert_eq!(copied, packed);
++}
++
++#[test]
++fn uninstall_removes_recorded_files_but_preserves_unrecorded_files() {
++    let f = Fixture::new();
++    fs::create_dir_all(f.install.join("assets/nested")).unwrap();
++    fs::write(f.install.join("assets/nested/owned.txt"), b"owned").unwrap();
++    fs::write(f.install.join("assets/nested/user.txt"), b"user media").unwrap();
++    fs::write(f.install.join("not-installed.txt"), b"unrelated").unwrap();
++    fs::write(f.root.join("outside.txt"), b"outside").unwrap();
++    f.record(&["widget.exe", "assets/nested/owned.txt"]);
++
++    f.uninstall(Scope::User).unwrap();
++    assert!(!f.install.join("widget.exe").exists());
++    assert!(!f.install.join("assets/nested/owned.txt").exists());
++    assert!(!f.install.join("install.json").exists());
++    assert_eq!(
++        fs::read(f.install.join("assets/nested/user.txt")).unwrap(),
++        b"user media"
++    );
++    assert_eq!(
++        fs::read(f.install.join("not-installed.txt")).unwrap(),
++        b"unrelated"
++    );
++    assert_eq!(fs::read(f.root.join("outside.txt")).unwrap(), b"outside");
++}
++
++#[test]
++fn missing_corrupt_or_inconsistent_records_fail_without_removing_anything() {
++    let f = Fixture::new();
++    assert!(f.uninstall(Scope::User).is_err());
++    fs::write(f.install.join("install.json"), "{}").unwrap();
++    assert!(f.uninstall(Scope::User).is_err());
++    f.record(&["other-file.txt"]);
++    assert!(f.uninstall(Scope::User).is_err());
++    f.record(&["widget.exe"]);
++    assert!(f.uninstall(Scope::System).is_err());
++    let mut wrong = f.cfg.clone();
++    wrong.program_name.push_str("-not-ours");
++    assert!(perform_uninstall(
++        &wrong,
++        Scope::User,
++        &f.root,
++        &f.root,
++        Some(&f.install),
++        false,
++        &mut InstallLog::new(None),
++    )
++    .is_err());
++    assert_eq!(
++        fs::read(f.install.join("widget.exe")).unwrap(),
++        b"owned program"
++    );
++    assert!(f.install.join("install.json").exists());
++}
++
++#[test]
++fn unsafe_recorded_paths_refuse_before_deleting_valid_files() {
++    let f = Fixture::new();
++    fs::write(f.root.join("outside.txt"), b"outside").unwrap();
++    for path in [
++        "../outside.txt",
++        "nested/../../outside.txt",
++        "/outside.txt",
++        "C:/outside.txt",
++        "nested\\outside.txt",
++        "owned:stream",
++        "nested//file",
++        ".",
++        "install.json",
++        "Uninstall.exe",
++        "install.json.",
++    ] {
++        f.record(&["widget.exe", path]);
++        assert!(f.uninstall(Scope::User).is_err(), "accepted {path:?}");
++        assert_eq!(
++            fs::read(f.install.join("widget.exe")).unwrap(),
++            b"owned program"
++        );
++        assert_eq!(fs::read(f.root.join("outside.txt")).unwrap(), b"outside");
++        assert!(f.install.join("install.json").exists());
++    }
++}
++
++#[cfg(unix)]
++#[test]
++fn symlinked_parent_is_not_followed() {
++    use std::os::unix::fs::symlink;
++    let f = Fixture::new();
++    let outside = f.root.join("outside");
++    fs::create_dir(&outside).unwrap();
++    fs::write(outside.join("victim.txt"), b"outside").unwrap();
++    symlink(&outside, f.install.join("link")).unwrap();
++    f.record(&["widget.exe", "link/victim.txt"]);
++    assert!(f.uninstall(Scope::User).is_err());
++    assert_eq!(fs::read(outside.join("victim.txt")).unwrap(), b"outside");
++    assert!(f.install.join("widget.exe").exists());
++}

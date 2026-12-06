@@ -17,6 +17,16 @@ track the remaining work. The release installer since 0.15.1 does not install
 media tools; older Inno evidence below applies only to that superseded installer
 and exact historical candidates.
 
+## Current installer candidate verification
+
+**Partially verified:** the pinned packager safety patch has host-side synthetic
+file and identity regressions; the redesigned release-package clean and
+previous-stable lifecycle must also pass on the exact GitHub-hosted Windows
+candidate. Existing published v0.15.4 and earlier installers are unchanged and
+retain the documented source-reviewed uninstall risk. Silent hosted execution
+cannot verify interactive wizard use, physical desktop behavior or startup at
+login; see [installer verification](INSTALLER-VERIFICATION.md).
+
 ## Subsequent hosted validation
 
 The Windows CI run 45482072492 passed the owned two-process fixture for URL,

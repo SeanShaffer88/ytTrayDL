@@ -60,18 +60,45 @@ passed these scenarios for commit `e588cb5`. These silent tests cannot establish
 interactive wizard or physical desktop behaviour, or qualify the current release
 installer. Historical baseline jobs remain separate regression tests.
 
-### Current hosted gate limitation
+## Current release-package automation
 
-The retained `previous-stable` job failed in hosted
-[47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270)
-for commit `b5d9137`, before it installed a baseline. It selected v0.15.1 but
-expected an Inno-named installer; the published v0.15.1 Setup was built with
-CrimsonInstall v0.6.0. The job also builds an Inno candidate and assumes Inno
-command-line options, registration, shortcuts and uninstall semantics. Changing
-only the asset name would not test a valid upgrade. The gate remains enabled;
-reconciling it with the current release installer and qualifying that upgrade
-are still open work. The other hosted installer jobs in that run exercised Inno,
-not the release installer.
+The `previous-stable` gate previously failed before installation because it
+selected a CrimsonInstall release but expected an Inno-named asset and built an
+Inno candidate. The current harness selects the greatest published stable
+version strictly below the candidate from the first 100 releases, recognizes the
+actual Setup filename, and refuses ambiguous assets or an unsupported Inno
+baseline. It checks the downloaded Setup against the published SHA-256 list and,
+when available, the GitHub asset digest. It then installs that published
+baseline and upgrades **without** `--force` using the candidate built by the
+same packaging script and pinned packager source as the release workflow.
+Historical Inno clean/upgrade/tool-provisioning scenarios remain separate.
+
+The release-package scenarios check candidate and baseline versions and hashes,
+registration, requested shortcuts and startup value, app-data sentinels with
+the actual library state loaders, and the installed uninstaller. Synthetic
+foreign files inside the installation and Start-menu folders, unrelated
+shortcuts and startup values must survive upgrade and uninstall. Negative
+controls require corrupt install records and junction escapes to fail without
+removing the program. The clean case also checks uninstall, refusal to reinstall
+into a now-foreign folder without consent, explicit reinstall, and a second
+uninstall. These tests use only synthetic files on disposable GitHub-hosted
+Windows runners; they do not exercise interactive wizard choices, actual login
+startup or a physical desktop. Exact-head hosted results are required before
+claiming these scenarios passed.
+
+### Unreleased packager changes
+
+The candidate and future release workflow build CrimsonInstall from pinned
+v0.7.1 source at commit `37181d9665a143a54c0f52ee88a169f9e7296f57` plus the
+reviewable `packaging/crimsoninstall-v0.7.1-safety.patch`. The patch keeps the
+packed project configuration in the installed uninstaller, requires a valid
+install record, removes validated recorded files rather than recursively
+sweeping the installation folder, and leaves unrelated Start-menu content
+alone. Keeping the complete packed Setup as `Uninstall.exe` increases installed
+size. A running uninstaller is retired to a unique temporary path when Windows
+allows it; self-removal can leave a copy behind. The patch does not change
+already-published releases: the **v0.15.4 and earlier warnings above still
+apply**. Keep personal files backed up and outside the install directory.
 
 The GitHub release API and published checksum are from the same repository and
 do not provide independent authentication of the old installer.

@@ -1,7 +1,7 @@
 # Actual trusted installer execution is restricted to an ephemeral GitHub VM.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('clean','upgrade','upgrade061-off','upgrade070-off','previous-stable')][string]$Scenario,
+    [Parameter(Mandatory)][ValidateSet('clean','upgrade','upgrade061-off','upgrade070-off')][string]$Scenario,
     [Parameter(Mandatory)][string]$Candidate,
     [Parameter(Mandatory)][string]$CandidateExe,
     [string]$CandidateCliExe,
@@ -96,13 +96,6 @@ try {
     $null = New-ItemProperty -LiteralPath $runKey -Name $siblingRunName -Value 'field-071-unrelated-sentinel' -PropertyType String
     $oldHash = $null
     if ($isUpgrade) {
-        if ($Scenario -eq 'previous-stable') {
-            # Refuse an unchecked, prerelease or same-version baseline.
-            . (Join-Path $PSScriptRoot 'Select-PreviousStable.ps1')
-            $releases = Invoke-RestMethod 'https://api.github.com/repos/SeanShaffer88/ytTrayDL/releases?per_page=100' -TimeoutSec 120
-            $baselineVersion = Select-PreviousStable -Releases $releases -CandidateVersion $candidateVersion
-            Assert $true "selected previous stable $baselineVersion"
-        }
         $release = Invoke-RestMethod "https://api.github.com/repos/SeanShaffer88/ytTrayDL/releases/tags/v$baselineVersion" -TimeoutSec 120
         $asset = @($release.assets | Where-Object name -eq "ytTrayDL-Setup-v$baselineVersion-windows-x64.exe")
         $sums = @($release.assets | Where-Object name -eq 'SHA256SUMS.txt')

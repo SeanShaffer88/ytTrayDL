@@ -66,6 +66,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: x86_64-pc-windows-gnu
       # ring builds native C/assembly; the Linux runner has no MSVC SDK/lib.exe.
       # Run all Windows checks with the real MSVC toolchain instead of weakening
       # or skipping the target checks on a cross-compilation-only host.
@@ -90,6 +91,30 @@ jobs:
         with:
           name: yttraydl-windows
           path: windows-payload/*
+      # The release candidate must use the same pinned, patched packager and
+      # packaging script as release.yml; the Inno candidate below is retained
+      # only for historical regression scenarios.
+      - name: Check out pinned CrimsonInstall source
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/CrimsonInstall
+          ref: 37181d9665a143a54c0f52ee88a169f9e7296f57
+          path: crimson-src
+      - name: Build patched CrimsonInstall packager
+        shell: pwsh
+        run: |
+          ./packaging/build-crimson-stub.ps1 -Source crimson-src -Destination "$env:RUNNER_TEMP/crimsoninstall.exe"
+          "CRIMSON_STUB=$env:RUNNER_TEMP/crimsoninstall.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build current release installer
+        shell: pwsh
+        run: |
+          ./packaging/build-setup.ps1 -PayloadDir windows-payload -StubPath $env:CRIMSON_STUB -OutputDir release-setup
+      - name: Upload current release installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: yttraydl-release-setup
+          path: release-setup/ytTrayDL-v*-x64-Setup.exe
+          if-no-files-found: error
       - name: Install Inno Setup 6.7.1
         run: choco install innosetup --version=6.7.1 --no-progress --yes
       - name: Verify actual Inno compiler engine before packaging
@@ -136,7 +161,10 @@ jobs:
       - name: Test previous stable selector
         shell: pwsh
         run: |
-          try { ./tools/Test-PreviousStable.ps1 } catch {
+          try {
+            ./tools/Test-PreviousStable.ps1
+            ./tools/Test-PublishedInstaller.ps1
+          } catch {
             $message = "$($_.Exception.Message)`n$($_.InvocationInfo.PositionMessage)".Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Previous stable selector test::$message"
             throw
@@ -204,15 +232,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [clean, upgrade, upgrade061-off, upgrade070-off, previous-stable]
+        scenario: [clean, upgrade, upgrade061-off, upgrade070-off, release-clean, previous-stable]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v4
+        if: matrix.scenario != 'previous-stable' && matrix.scenario != 'release-clean'
         with:
           name: yttraydl-setup
+          path: candidate-setup
+      - uses: actions/download-artifact@v4
+        if: matrix.scenario == 'previous-stable' || matrix.scenario == 'release-clean'
+        with:
+          name: yttraydl-release-setup
           path: candidate-setup
       - uses: actions/download-artifact@v4
         with:
@@ -223,11 +257,18 @@ jobs:
         run: ./tools/Build-InstallerStateProbe.ps1 -Destination "$env:RUNNER_TEMP/state-probe"
       - name: Actual install, selected published-baseline upgrade, and uninstall
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $candidate = @(Get-ChildItem candidate-setup -Filter '*.exe' -File)
           if ($candidate.Count -ne 1) { throw 'Expected exactly one candidate installer' }
           try {
-            ./tools/Invoke-InstallerLifecycle.ps1 -Scenario '${{ matrix.scenario }}' -Candidate $candidate[0].FullName -CandidateExe './candidate-exe/yttraydl.exe' -CandidateCliExe './candidate-exe/yttraydl-cli.exe' -StateProbe "$env:RUNNER_TEMP/state-probe/InstallerStateProbe.exe" -EvidenceRoot "$env:RUNNER_TEMP/installer-evidence" -TrustIsolatedRunner
+            if ('${{ matrix.scenario }}' -in @('previous-stable','release-clean')) {
+              $releaseScenario = if ('${{ matrix.scenario }}' -eq 'release-clean') { 'clean' } else { 'previous-stable' }
+              ./tools/Invoke-ReleaseInstallerLifecycle.ps1 -Scenario $releaseScenario -Candidate $candidate[0].FullName -CandidateExe './candidate-exe/yttraydl.exe' -CandidateCliExe './candidate-exe/yttraydl-cli.exe' -StateProbe "$env:RUNNER_TEMP/state-probe/InstallerStateProbe.exe" -EvidenceRoot "$env:RUNNER_TEMP/installer-evidence" -TrustIsolatedRunner
+            } else {
+              ./tools/Invoke-InstallerLifecycle.ps1 -Scenario '${{ matrix.scenario }}' -Candidate $candidate[0].FullName -CandidateExe './candidate-exe/yttraydl.exe' -CandidateCliExe './candidate-exe/yttraydl-cli.exe' -StateProbe "$env:RUNNER_TEMP/state-probe/InstallerStateProbe.exe" -EvidenceRoot "$env:RUNNER_TEMP/installer-evidence" -TrustIsolatedRunner
+            }
           } catch {
             $message = "$($_.Exception.Message)`n$($_.InvocationInfo.PositionMessage)".Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Installer lifecycle details::$message"

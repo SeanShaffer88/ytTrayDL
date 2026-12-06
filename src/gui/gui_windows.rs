@@ -13,6 +13,7 @@ use yttraydl::platform;
 use yttraydl::settings::{
     AudioQuality, Container, DefaultAction, DetectionScope, PopupPosition, Preset, QueueEmptyAction,
 };
+use yttraydl::tools::ToolFamily;
 use yttraydl::window_geometry::{TransientWindow, WindowKind};
 use yttraydl::ytdlp::YtDlpSource;
 
@@ -72,46 +73,96 @@ fn panel_regions(full: egui::Rect, header_bottom: f32) -> (egui::Rect, egui::Rec
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MainAction {
+    Downloads,
+    OutputFolder,
+    Settings,
+    LocalTools,
     Player,
     Tags,
     Encoder,
-    Settings,
-    Downloads,
-    OutputFolder,
 }
 
-const MAIN_ACTIONS: [(MainAction, &str); 6] = [
-    (MainAction::Player, "Player"),
-    (MainAction::Tags, "Lyrics & Tags"),
-    (MainAction::Encoder, "Video Encoder"),
-    (MainAction::Settings, "Settings"),
+const MAIN_ACTIONS: [(MainAction, &str); 4] = [
     (MainAction::Downloads, "Downloads"),
     (MainAction::OutputFolder, "Output Folder"),
+    (MainAction::Settings, "Settings"),
+    (MainAction::LocalTools, "Local tools…"),
 ];
 
-/// A fixed two-row command grid. Extra window height belongs to the editor.
-fn main_navigation_buttons(ui: &mut egui::Ui) -> Vec<(MainAction, egui::Response)> {
-    let mut buttons = Vec::with_capacity(6);
+/// Core actions stay visible; local-media windows are optional, separate tools.
+fn main_navigation_buttons(
+    ui: &mut egui::Ui,
+) -> (Vec<(MainAction, egui::Response)>, Option<MainAction>) {
+    let mut buttons = Vec::with_capacity(MAIN_ACTIONS.len());
+    let mut local_action = None;
     let height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(34.0);
-    let width = ((ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0)
+    let width = ((ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0)
         .floor()
         .max(1.0);
-    for row in MAIN_ACTIONS.chunks(3) {
-        ui.horizontal(|ui| {
-            for &(action, label) in row {
-                let response = ui
-                    .push_id(("main-action", action as u8), |ui| {
-                        ui.add_sized([width, height], egui::Button::new(label).truncate())
-                    })
-                    .inner
-                    .on_hover_text(label);
-                buttons.push((action, response));
+    ui.horizontal(|ui| {
+        for &(action, label) in &MAIN_ACTIONS {
+            let response = ui
+                .push_id(("main-action", action as u8), |ui| {
+                    ui.add_sized([width, height], egui::Button::new(label).truncate())
+                })
+                .inner
+                .on_hover_text(if action == MainAction::LocalTools {
+                    "Optional local-media tools"
+                } else {
+                    label
+                });
+            if action == MainAction::LocalTools {
+                egui::Popup::menu(&response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| {
+                        ui.set_min_width(240.0);
+                        ui.label(egui::RichText::new("Optional local tools").strong());
+                        if ui.button("Player").clicked() {
+                            local_action = Some(MainAction::Player);
+                            ui.close();
+                        }
+                        ui.label(
+                            egui::RichText::new(
+                                "Separate ffplay required; interactive controls unverified.",
+                            )
+                            .small(),
+                        );
+                        if ui.button("Lyrics & Tags").clicked() {
+                            local_action = Some(MainAction::Tags);
+                            ui.close();
+                        }
+                        if ui.button("Video Encoder").clicked() {
+                            local_action = Some(MainAction::Encoder);
+                            ui.close();
+                        }
+                        ui.label(
+                            egui::RichText::new(
+                                "Hardware encoding is experimental and unverified.",
+                            )
+                            .small(),
+                        );
+                    });
             }
-        });
+            buttons.push((action, response));
+        }
+    });
+    (buttons, local_action)
+}
+
+/// Guide the user to the first missing family, but never offer setup while
+/// the asynchronous discovery result is still unknown.
+fn missing_tool(ready: bool, ytdlp: bool, ffmpeg: bool) -> Option<ToolFamily> {
+    if !ready {
+        None
+    } else if !ytdlp {
+        Some(ToolFamily::YtDlp)
+    } else if !ffmpeg {
+        Some(ToolFamily::FFmpeg)
+    } else {
+        None
     }
-    buttons
 }
 
 struct MainControls {
@@ -122,7 +173,9 @@ struct MainControls {
     undo_clear: bool,
     monitoring_changed: bool,
     auto_changed: bool,
+    setup_tools: Option<ToolFamily>,
     buttons: Vec<(MainAction, egui::Response)>,
+    local_action: Option<MainAction>,
     #[cfg(test)]
     input: egui::Response,
     #[cfg(test)]
@@ -184,14 +237,15 @@ fn main_controls(
     auto: &mut bool,
     status: &str,
     defaults: &str,
+    missing: Option<ToolFamily>,
 ) -> MainControls {
     ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
     let button_height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(30.0);
     let line = ui.text_style_height(&egui::TextStyle::Body);
-    let nav_height = 2.0 * button_height.max(34.0) + 5.0;
-    let reserve = nav_height + button_height + 5.0 * line + 43.0;
+    let nav_height = button_height.max(34.0);
+    let reserve = nav_height + 2.0 * button_height + 5.0 * line + 43.0;
     let editor_height = (ui.available_height() - reserve).max(3.0 * line + 8.0);
     let mut paste = false;
     let mut clear = false;
@@ -300,19 +354,53 @@ fn main_controls(
     let mut monitoring_changed = false;
     let mut auto_changed = false;
     ui.horizontal(|ui| {
-        monitoring_changed = switch(ui, monitoring)
+        monitoring_changed = switch(ui, monitoring, "Monitor clipboard")
             .on_hover_text("Monitor clipboard for supported links")
             .changed();
         ui.label("Clipboard");
-        auto_changed = switch(ui, auto)
+        auto_changed = switch(ui, auto, "Auto-download copied links")
             .on_hover_text("Automatically download copied links using your defaults")
             .changed();
         ui.label("Auto-download");
-        ui.add(egui::Label::new(status).truncate())
-            .on_hover_text(status);
+    });
+    let mut setup_tools = None;
+    ui.horizontal(|ui| {
+        let button_width = ui
+            .painter()
+            .layout_no_wrap(
+                "Set up tools".to_owned(),
+                egui::TextStyle::Button.resolve(ui.style()),
+                TEXT,
+            )
+            .size()
+            .x
+            + 2.0 * ui.spacing().button_padding.x
+            + 4.0;
+        let status_width = if missing.is_some() {
+            ui.available_width() - button_width - ui.spacing().item_spacing.x
+        } else {
+            ui.available_width()
+        };
+        ui.add_sized(
+            [status_width.max(1.0), button_height],
+            egui::Label::new(status).truncate(),
+        )
+        .on_hover_text(status);
+        if missing.is_some()
+            && ui
+                .add_sized(
+                    [button_width, button_height],
+                    egui::Button::new("Set up tools"),
+                )
+                .on_hover_text("Choose an existing copy or install the missing media tool")
+                .clicked()
+        {
+            setup_tools = missing;
+        }
     });
     let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
     let review = review_button.clicked() && !rejected_input;
+    let (buttons, local_action) = main_navigation_buttons(ui);
     MainControls {
         queue,
         review,
@@ -321,7 +409,9 @@ fn main_controls(
         undo_clear,
         monitoring_changed,
         auto_changed,
-        buttons: main_navigation_buttons(ui),
+        setup_tools,
+        buttons,
+        local_action,
         #[cfg(test)]
         input,
         #[cfg(test)]
@@ -462,14 +552,7 @@ mod layout_tests {
     fn main_buttons_have_exact_order_and_fit_without_a_scrollbar() {
         assert_eq!(
             super::MAIN_ACTIONS.map(|(_, label)| label),
-            [
-                "Player",
-                "Lyrics & Tags",
-                "Video Encoder",
-                "Settings",
-                "Downloads",
-                "Output Folder"
-            ]
+            ["Downloads", "Output Folder", "Settings", "Local tools…"]
         );
         for size in [
             egui::vec2(600.0, 730.0),
@@ -512,6 +595,11 @@ mod layout_tests {
                                     &mut auto,
                                     status,
                                     "Best Video · MP4",
+                                    if status.starts_with("yt-dlp missing") {
+                                        Some(super::ToolFamily::YtDlp)
+                                    } else {
+                                        None
+                                    },
                                 );
                                 observed = controls
                                     .buttons
@@ -953,14 +1041,15 @@ impl App {
         } else if self.ytdlp_operation.is_some() || self.ffmpeg_operation.is_some() {
             "Tool download in progress — open Downloads"
         } else if !self.tool_status_ready {
-            "Checking tools"
+            "Checking media tools…"
         } else if self.bin.is_some() && self.ffmpeg_ok {
             "yt-dlp and ffmpeg ready"
         } else if self.bin.is_none() {
-            "yt-dlp missing — configure in Settings"
+            "yt-dlp required for downloads"
         } else {
-            "ffmpeg missing — configure in Settings"
+            "ffmpeg needed for merging and conversion"
         };
+        let missing = missing_tool(self.tool_status_ready, self.bin.is_some(), self.ffmpeg_ok);
         let mut monitoring = self.settings.monitoring_enabled;
         let mut auto = self.settings.default_action == DefaultAction::AutoDownload;
         let defaults = format!(
@@ -975,6 +1064,7 @@ impl App {
             &mut auto,
             status,
             &defaults,
+            missing,
         );
         if controls.paste {
             if let Some(text) = platform::current_clipboard_text() {
@@ -1001,7 +1091,12 @@ impl App {
                 }
                 Ok(_) if self.bin.is_none() => {
                     self.manual_input.feedback = Some(
-                        "Install yt-dlp in Settings before queueing. Your links were kept.".into(),
+                        if self.tool_status_ready {
+                            "yt-dlp is required. Select Set up tools; your links were kept."
+                        } else {
+                            "Checking for yt-dlp. Your links were kept; try again shortly."
+                        }
+                        .into(),
                     )
                 }
                 Ok(batch) => {
@@ -1040,10 +1135,23 @@ impl App {
             };
             self.settings_dirty = true;
         }
-        for (action, response) in controls.buttons {
-            if !response.clicked() {
-                continue;
-            }
+        if let Some(family) = controls.setup_tools {
+            settings_pages::select_tool(
+                ui.ctx(),
+                &mut self.settings_tab,
+                &mut self.settings_sections,
+                &mut self.settings_anchors,
+                &self.settings,
+                family,
+            );
+            request_module(ui.ctx(), &mut self.show_settings, "yttraydl-settings");
+        }
+        for action in controls
+            .buttons
+            .into_iter()
+            .filter_map(|(action, response)| response.clicked().then_some(action))
+            .chain(controls.local_action)
+        {
             match action {
                 MainAction::Player => {
                     request_module(ui.ctx(), &mut self.show_player, "yttraydl-player")
@@ -1052,6 +1160,7 @@ impl App {
                 MainAction::Encoder => {
                     request_module(ui.ctx(), &mut self.show_converter, "yttraydl-converter")
                 }
+                MainAction::LocalTools => {}
                 MainAction::Settings => self.show_settings = !self.show_settings,
                 MainAction::Downloads => {
                     request_module(ui.ctx(), &mut self.show_downloads, "yttraydl-downloads")

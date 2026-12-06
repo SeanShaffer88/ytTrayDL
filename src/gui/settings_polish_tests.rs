@@ -499,3 +499,140 @@ fn long_preset_browser_and_section_choices_page_without_scroll_and_select_by_key
         }
     }
 }
+
+#[test]
+fn everyday_view_hides_power_controls_but_keeps_custom_formats_and_tool_paths() {
+    let settings = settings_fixture();
+    for tab in [0, 1, 3] {
+        let everyday = visible_flat_rows(tab, &settings, false);
+        let advanced = flat_rows(tab, &settings);
+        assert!(!everyday.is_empty() && everyday.len() < advanced.len());
+        assert!(everyday.iter().all(|row| advanced.contains(row)));
+    }
+    let download_rows = visible_flat_rows(1, &settings, false);
+    for row in [
+        "folder",
+        "preset",
+        "format",
+        "container",
+        "subtitles",
+        "playlists",
+    ] {
+        assert!(download_rows.iter().any(|(_, value)| *value == row));
+    }
+    for row in ["extra", "cookies", "hook", "rate"] {
+        assert!(!download_rows.iter().any(|(_, value)| *value == row));
+        assert!(flat_rows(1, &settings)
+            .iter()
+            .any(|(_, value)| *value == row));
+    }
+    assert_eq!(visible_sections(3, &settings, false), vec![0, 1]);
+    let tools = visible_flat_rows(3, &settings, false);
+    for row in [
+        "ytdlp-install",
+        "ytdlp-clear",
+        "ffmpeg-install",
+        "ffmpeg-clear",
+    ] {
+        assert!(tools.iter().any(|(_, value)| *value == row));
+    }
+    assert!(visible_sections(2, &settings, false).is_empty());
+    assert_eq!(visible_sections(2, &settings, true).len(), 7);
+}
+
+#[test]
+fn actual_mode_switches_preserve_preferences_and_all_rule_drafts() {
+    for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+        for progress in 0..=2 {
+            let mut fixture = PolishFixture::new();
+            set_advanced_mode(&fixture.ctx, false);
+            let before = serde_json::to_value(&fixture.settings).unwrap();
+            let drafts = fixture.drafts.clone();
+            fixture.draw(size, Vec::new(), progress);
+            let initial = fixture.draw(size, Vec::new(), progress);
+            assert!(initial.names.iter().any(|(name, _)| name == "Advanced"));
+            assert!(initial.names.iter().all(|(name, _)| name != "Rules"));
+            fixture.click(size, "Advanced", progress);
+            assert!(advanced_mode(&fixture.ctx));
+            fixture.draw(size, Vec::new(), progress);
+            fixture.click(size, "Rules", progress);
+            assert_eq!(fixture.tab, 2);
+            assert_eq!(fixture.drafts, drafts);
+            fixture.click(size, "Everyday", progress);
+            assert!(!advanced_mode(&fixture.ctx));
+            assert_eq!(fixture.tab, 0, "Rules is not a simple-view tab");
+            assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+            assert_eq!(fixture.drafts, drafts);
+        }
+    }
+}
+
+#[test]
+fn everyday_pages_fit_default_and_minimum_sizes_during_tool_operations() {
+    for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+        for progress in [0, 2] {
+            for tab in [0, 1, 3] {
+                let seed = settings_fixture();
+                for anchor in 0..visible_flat_rows(tab, &seed, false).len() {
+                    let mut fixture = PolishFixture::new();
+                    set_advanced_mode(&fixture.ctx, false);
+                    fixture.tab = tab;
+                    fixture.anchors[tab] = anchor;
+                    let before = serde_json::to_value(&fixture.settings).unwrap();
+                    let drafts = fixture.drafts.clone();
+                    fixture.draw(size, Vec::new(), progress);
+                    let frame = fixture.draw(size, Vec::new(), progress);
+                    assert!(frame.available.expand(0.5).contains_rect(frame.bounds),
+                        "size={size:?} progress={progress} tab={tab} anchor={anchor} bounds={:?} available={:?}", frame.bounds, frame.available);
+                    assert!(frame.chrome.card.bottom() <= frame.chrome.footer.top());
+                    assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+                    assert_eq!(fixture.drafts, drafts);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn missing_tool_shortcut_targets_the_correct_section_in_both_modes() {
+    for advanced in [false, true] {
+        for family in [ToolFamily::YtDlp, ToolFamily::FFmpeg] {
+            for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
+                let mut fixture = PolishFixture::new();
+                set_advanced_mode(&fixture.ctx, advanced);
+                let before = serde_json::to_value(&fixture.settings).unwrap();
+                let drafts = fixture.drafts.clone();
+                select_tool(
+                    &fixture.ctx,
+                    &mut fixture.tab,
+                    &mut fixture.sections,
+                    &mut fixture.anchors,
+                    &fixture.settings,
+                    family,
+                );
+                let section = if family == ToolFamily::YtDlp { 0 } else { 1 };
+                assert_eq!(fixture.tab, 3);
+                assert_eq!(fixture.sections[3], section);
+                assert_eq!(
+                    visible_flat_rows(3, &fixture.settings, advanced)[fixture.anchors[3]].0,
+                    section
+                );
+                fixture.draw(size, Vec::new(), 0);
+                let frame = fixture.draw(size, Vec::new(), 0);
+                assert_eq!(fixture.sections[3], section);
+                let expected = if family == ToolFamily::YtDlp {
+                    "yt-dlp is required"
+                } else {
+                    "custom ffmpeg path is missing"
+                };
+                assert!(
+                    frame.names.iter().any(|(name, _)| name.contains(expected)),
+                    "Missing {expected:?} for {family:?} at {size:?}: {:?}",
+                    frame.names
+                );
+                assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
+                assert_eq!(fixture.drafts, drafts);
+            }
+        }
+    }
+}

@@ -4,6 +4,9 @@ use super::*;
 fn context(scale: f32) -> egui::Context {
     let ctx = egui::Context::default();
     apply_theme(&ctx);
+    // Existing exhaustive tests cover every advanced control. Separate tests
+    // below exercise the default everyday view and its mode transitions.
+    set_advanced_mode(&ctx, true);
     ctx.style_mut(|style| {
         for font in style.text_styles.values_mut() {
             font.size *= scale;

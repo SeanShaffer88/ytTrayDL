@@ -142,6 +142,49 @@ fn every_settings_row_renders_within_its_allocated_height_and_width() {
 }
 
 #[test]
+fn active_ytdlp_status_fits_the_reserved_row_with_large_text_and_a_long_path() {
+    for width in [600.0, 480.0, 400.0] {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let ctx = context(scale);
+            let bin = Some((
+                format!("C:/fixture/{}/yt-dlp.exe", "long-directory/".repeat(15)),
+                "ytTrayDL-managed copy".to_owned(),
+                "2026.11.23".to_owned(),
+            ));
+            let mut settings = settings_fixture();
+            let mut actual = egui::Rect::NOTHING;
+            let mut available = egui::Rect::NOTHING;
+            let mut reserved = 0.0;
+            frame(&ctx, egui::vec2(width, 400.0), |ui| {
+                available = ui.available_rect_before_wrap();
+                reserved = row_height("ytdlp-status")
+                    * (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0);
+                actual = ui
+                    .scope(|ui| {
+                        render_row(
+                            ui,
+                            "ytdlp-status",
+                            &mut settings,
+                            &mut SettingsOutcome::default(),
+                            false,
+                            &bin,
+                            &tools_fixture(),
+                            false,
+                            &mut false,
+                        );
+                    })
+                    .response
+                    .rect;
+            });
+            assert!(
+                actual.right() <= available.right() + 0.5 && actual.height() <= reserved + 0.5,
+                "width={width} scale={scale} actual={actual:?} reserved={reserved} available={available:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn tool_path_copy_explains_empty_paths_and_never_copies_an_empty_string() {
     let long_path = format!("C:/fixtures/{}/yt-dlp.exe", "long-directory/".repeat(15));
     for (path, copy_label) in [

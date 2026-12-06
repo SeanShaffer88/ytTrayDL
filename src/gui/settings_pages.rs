@@ -176,7 +176,7 @@ pub(super) fn row_height(row: &str) -> f32 {
         | "config" | "history" | "export" | "import" => 32.0,
         "reset" | "reset-info" | "ytdlp-clear" | "ffmpeg-clear" => 32.0,
         "ytdlp-path" | "ffmpeg-path" => 56.0,
-        "ytdlp-status" | "ytdlp-update" | "cookies" => 76.0,
+        "cookies" => 76.0,
         "action" => 84.0,
         "scope" | "container" => 112.0,
         _ => 56.0,
@@ -839,11 +839,20 @@ pub(super) fn render_row(
             tool_path_row(ui, &full, "Copy custom yt-dlp path");
         }
         "ytdlp-clear" => {
-            let full = s.ytdlp_path.display().to_string();
-            if !full.is_empty() && ui.small_button("Clear Custom Path").clicked() {
-                s.ytdlp_path.clear();
-                changed = true;
-                out.relocalize = true;
+            if !s.ytdlp_path.as_os_str().is_empty() {
+                let clear = ui.small_button("Clear Custom Path");
+                clear.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        ui.is_enabled(),
+                        "Clear custom yt-dlp path",
+                    )
+                });
+                if clear.clicked() {
+                    s.ytdlp_path.clear();
+                    changed = true;
+                    out.relocalize = true;
+                }
             }
         }
         "ytdlp-update" => {
@@ -916,11 +925,20 @@ pub(super) fn render_row(
             tool_path_row(ui, &full, "Copy custom ffmpeg path");
         }
         "ffmpeg-clear" => {
-            let full = s.ffmpeg_path.display().to_string();
-            if !full.is_empty() && ui.small_button("Clear Custom Path").clicked() {
-                s.ffmpeg_path.clear();
-                changed = true;
-                out.relocalize = true;
+            if !s.ffmpeg_path.as_os_str().is_empty() {
+                let clear = ui.small_button("Clear Custom Path");
+                clear.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        ui.is_enabled(),
+                        "Clear custom ffmpeg path",
+                    )
+                });
+                if clear.clicked() {
+                    s.ffmpeg_path.clear();
+                    changed = true;
+                    out.relocalize = true;
+                }
             }
         }
         "watch-interval" => {

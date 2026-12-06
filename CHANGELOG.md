@@ -3,8 +3,8 @@
 ## [Unreleased]
 
 - Clarify empty custom tool paths and disable their Copy buttons, so they cannot
-  replace the clipboard with an empty value. Give each path-copy action a
-  distinct accessible name and avoid reserving space for unavailable clear actions.
+  replace the clipboard with an empty value. Give path-copy and clear actions
+  distinct accessible names and avoid reserving space for unavailable clear actions.
 - Label the Settings section menu **Jump to** to show that it navigates rather
   than filters the current page.
 - Add user-provided v0.15.3 screenshots to the README with personal paths redacted.

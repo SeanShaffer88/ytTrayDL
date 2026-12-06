@@ -17,10 +17,10 @@ keyboard, display, screen-reader or GPU testing.
   overwrite a real user's settings, tools, media or clipboard data. Keep any
   PATH changes limited to the test process. Test a normal installation separately;
   its app data belongs in `%APPDATA%\ytTrayDL`, not the portable folder.
-- Use only media you have permission to test. Tool installation and actual
-  media downloads require an explicit click and network access; do not install
-  or fetch anything for the offline cases. Sanitize logs and screenshots before
-  sharing them.
+- Use only media you have permission to test. Tool installation requires an
+  explicit action and network access. Media downloads also need the network and
+  can start when a link is copied if auto-download is enabled; keep it disabled
+  for offline cases. Sanitize logs and screenshots before sharing them.
 
 ## Core flow, setup and settings
 
@@ -31,8 +31,10 @@ keyboard, display, screen-reader or GPU testing.
 - [ ] Choose a trusted existing yt-dlp, or explicitly install it online. Observe
   progress, cancel a separate test operation and retry if needed. With yt-dlp
   found and ffmpeg missing, use **Set up tools** again and confirm it opens the
-  ffmpeg section. For an invalid custom ffmpeg path, verify the warning and
-  choose or clear the path; installing a managed copy does not override it.
+  ffmpeg section. Repeat with an earlier yt-dlp row keyboard-focused and confirm
+  the ffmpeg section stays selected without starting an installation. For an
+  invalid custom ffmpeg path, verify the warning and choose or clear the path;
+  installing a managed copy does not override it.
 - [ ] With usable tools, queue multiple permitted links using the defaults and
   inspect Downloads while the app stays responsive. Separately test **Review
   Options**, invalid lines, clipboard Ask mode and auto-download. Confirm that

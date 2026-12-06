@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Keep Downloads, Output Folder and Settings visible in the main window; move
+  Player, Lyrics & Tags and Video Encoder into an optional **Local tools…** menu.
+  Existing tray and direct-launch entry points remain available.
+- Add an Everyday/Advanced Settings view. Everyday shows common download,
+  monitoring and media-tool controls; Advanced retains rules and all existing
+  options. Switching views does not change settings or discard rule drafts.
+- Guide missing yt-dlp/ffmpeg setup from the main window to the relevant existing
+  Settings section; installing or selecting tools remains an explicit action.
+  Explain that an invalid custom ffmpeg path overrides managed copies.
+- Give the main clipboard switches accessible names and checkbox roles; add
+  headless coverage and an interactive Windows verification checklist. Actual
+  Windows accessibility, player controls, shortcuts and hardware encoding remain
+  unverified. The current release installer still does not download media tools.
+
 ## [0.15.2] - 2026-12-02
 
 - **Installer-only release; the program is unchanged from 0.15.1.**

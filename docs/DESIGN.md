@@ -1,5 +1,16 @@
 # ytTrayDL — design notes
 
+## Current download-focused UI
+
+**Unverified:** interactive Windows behavior for the revised main navigation,
+missing-tool setup shortcut, Everyday/Advanced Settings and accessible clipboard
+switches. Headless regression tests cover intended rendering, navigation and
+state preservation but cannot establish native focus, UI Automation, screen
+reader behavior or real tool installation. The [interactive checklist](INTERACTIVE-VERIFICATION.md)
+and [roadmap](../ROADMAP.md) track the remaining work. The release installer
+since 0.15.1 does not install media tools; older Inno evidence below applies
+only to that superseded installer and exact historical candidates.
+
 ## Subsequent hosted validation
 
 The Windows CI run 45482072492 passed the owned two-process fixture for URL,
@@ -482,9 +493,10 @@ shipped). The system:
 
 ## Verification matrix
 
-Module shortcut and saved-player-data installer lifecycle: **Partially verified**.
-Hosted Windows CI executes clean and published-baseline upgrade/uninstall
-scenarios with requested module shortcuts and with optional shortcuts disabled.
+Historical Inno module shortcut and saved-player-data installer lifecycle:
+**Partially verified** for those candidates only. Hosted Windows CI executed
+clean and published-baseline upgrade/uninstall scenarios with requested module
+shortcuts and with optional shortcuts disabled.
 It checks each shortcut target and exact argument, removal, and byte preservation
 and real library loading of saved player queue/options. This does not exercise
 shortcut activation, module GUI lifecycle, physical input or display scaling.

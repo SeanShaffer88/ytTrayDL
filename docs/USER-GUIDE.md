@@ -18,16 +18,20 @@ Oversized input is rejected as a whole. Within those limits, invalid lines remai
 in the editor after valid links queue; the summary counts duplicates and links
 already queued with the same quality. See the [batch-input details](MANUAL-BATCH-INPUT.md).
 
-Use the six main shortcuts for Player, Lyrics & Tags, Video Encoder, Settings,
-Downloads and Output Folder. Downloads contains detailed progress, queue controls,
-saved links and failures. Tool downloads show their stage, bytes, speed and ETA
-when available; Cancel affects that tool operation.
+The main actions are **Downloads**, **Output Folder** and **Settings**. The
+optional **Local tools…** menu opens Player, Lyrics & Tags or Video Encoder.
+Downloads contains detailed progress, queue controls, saved links and failures.
+Tool downloads show their stage, bytes, speed and ETA when available; Cancel
+affects that tool operation.
 
-Settings has four tabs: **General**, **Downloads**, **Rules** and **Tools**.
-Use its section menu and Previous/Next page controls to reach each setting.
-Settings pages, lists and long choice menus use bounded pages rather than
-scrollbars. Resizing changes how many controls fit, while retaining field values
-and drafts. See [Settings layout details](SETTINGS-POLISH-0.14.0.md).
+Settings starts with everyday **General**, **Downloads** and **Tools** controls.
+Select **Advanced** to expose **Rules** and the remaining power-user options;
+select **Everyday** to return. Hidden settings and rules continue to apply, and
+switching views does not change their values or discard rule drafts. The view
+choice lasts for the current app session. Use the section menu and Previous/Next
+page controls to reach settings. Pages, lists and long choices are bounded rather
+than scrolling; resizing changes how many fit. The older
+[Settings layout notes](SETTINGS-POLISH-0.14.0.md) describe the previous layout.
 
 ## Everyday Use
 
@@ -42,9 +46,9 @@ and drafts. See [Settings layout details](SETTINGS-POLISH-0.14.0.md).
    and folder. Notification settings control completion and failure notices;
    you can inspect results and errors in Downloads.
 
-The **Video converter** opens from the panel or tray, or via the optional
-installer desktop shortcut (`yttraydl.exe --converter` in portable mode). It
-converts local files to MP4, MKV or WebM using ffmpeg. Video profiles include
+The optional **Video Encoder** opens from **Local tools…**, the tray, or
+`yttraydl.exe --converter`. It converts local files to MP4, MKV or WebM using
+ffmpeg. Video profiles include
 H.264, HEVC, VP9 and AV1, plus selectable encoding quality. Audio-only MP3,
 M4A, FLAC and Opus profiles extract or convert the first audio stream, with
 optional lossy bitrate selection; FLAC remains lossless. HEVC and AV1
@@ -82,8 +86,8 @@ driver and ffmpeg build; failures do not silently fall back to software. Hardwar
 uses encoder-default quality rather than the software CRF choices. Hardware
 encoding has not been tested on real Windows hardware.
 
-The **Lyrics & tags** window opens from the panel, tray, optional installer
-shortcut, or `yttraydl.exe --tags`. Load a local MP3, M4A, FLAC, OGG or Opus
+The optional **Lyrics & Tags** window opens from **Local tools…**, the tray,
+or `yttraydl.exe --tags`. Load a local MP3, M4A, FLAC, OGG or Opus
 file to inspect title, artist, album, album artist, track, date, genre and
 lyrics detected by ffprobe. Embedded JPEG or PNG artwork can be exported to a
 new image file without modifying the input. You can also choose a JPEG or PNG
@@ -100,11 +104,11 @@ may leave a partial output. Closing the window leaves the job running.
 
 The [roadmap](../ROADMAP.md) records outstanding interactive Windows and release
 verification; see the [hardware matrix](HARDWARE-ENCODING-MATRIX.md) and
-[installer checklist](INSTALLER-VERIFICATION.md). Hosted installer CI includes a previous-stable upgrade,
-uninstall/reinstall and fresh provisioning-report scenarios; physical interactive
-checks remain separate.
+[installer checklist](INSTALLER-VERIFICATION.md). Earlier hosted installer CI
+covers a superseded installer; physical interactive checks and qualification of
+the current release installer remain separate.
 
-The **Player** opens from the panel, tray, optional desktop shortcut, or
+The optional **Player** opens from **Local tools…**, the tray, or
 `yttraydl.exe --player`. If ffplay is missing, playback does not start. Use
 Media & playback options to select it or open the official FFmpeg downloads
 page; clear an invalid explicit path to allow auto-detection next to ffmpeg or
@@ -143,9 +147,9 @@ executable in the player options. Network playback is not supported; playlist fi
 not played directly. The player and its Windows shortcuts have not yet been interactively
 verified on Windows.
 
-The installer can optionally create a separate **ytTrayDL Downloads** desktop
-shortcut. It opens the Downloads window, including when ytTrayDL is already
-running. Portable users can launch `yttraydl.exe --downloads` directly.
+Launch `yttraydl.exe --downloads` to request the Downloads window, including
+from an already running instance. The current release installer does not offer
+separate desktop shortcuts for individual modules.
 
 Right-click the tray icon to pause monitoring, switch modes, open Settings,
 open the download folder, and more. Left-click toggles the control panel —
@@ -204,14 +208,13 @@ click once to show it, click again to hide it.
   ytTrayDL, press **Ctrl+Alt+G**, or run `yttraydl.exe --show`. The
   confirmation dialog explains this before hiding, so you can't lock
   yourself out.
-- **First-run friendly** — if yt-dlp isn't installed, one click downloads
-  the official standalone `yt-dlp.exe` from GitHub into ytTrayDL's own
-  folder. Same for ffmpeg: if it's missing, one click downloads the GyanD
-  essentials build (the Windows build ffmpeg.org links to) and unpacks
-  it into the managed tools folder. Best-quality merging and MP3 conversion need ffmpeg.
-- **Visible tool updates** — Main and Settings show the actual download stage,
-  bytes, total, speed and ETA when available. Cancel stops that operation and
-  preserves the previous managed tools; a failed worker offers retry.
+- **Guided tool setup** — when yt-dlp or ffmpeg is missing, **Set up tools**
+  opens the corresponding Settings section. Explicitly choose an existing copy
+  or install a managed one from the provider. Best-quality merging and MP3
+  conversion need ffmpeg; Setup itself does not download either tool.
+- **Visible tool updates** — Downloads and Settings show the actual download
+  stage, bytes, total, speed and ETA when available. Cancel stops that operation
+  and preserves the previous managed tools; a failed worker offers retry.
 - **Closing the main window is your choice** — the X button asks: Exit,
   minimize to tray, minimize to taskbar, or hide entirely (keeps
   running in the background; **Ctrl+Alt+G**, relaunching, or `--show`
@@ -269,53 +272,44 @@ run and converter-media tests;
 that summary does not establish physical hardware or interactive GUI behaviour:
 
 
-- **Installer** — `ytTrayDL-Setup-vX.Y.Z-windows-x64.exe`:
-  per-user install (no admin) to
-  `%LOCALAPPDATA%\Programs\ytTrayDL`, with a Start-menu entry,
-  optional desktop shortcut and start-with-Windows, and a
-  standard uninstaller. Your settings/history in
-  `%APPDATA%\ytTrayDL` are kept on uninstall.
-  The **Download Tools** page defaults to reusing available yt-dlp and ffmpeg
-  and downloading only missing tools. Setup checks configured paths, tools beside
-  the installed app, managed tools and PATH, using the application's lookup rules.
-  Missing tools are fetched from official releases and verified; downloading both
-  may use about 150 MB. A downloaded ffmpeg package includes ffprobe. Existing
-  tools are detected by file presence, not executed or verified by Setup, and
-  are not automatically updated. Use the app's update controls when desired.
-  Choose **Skip Downloads — Install Offline** to avoid all tool-download
-  traffic and automatic application launch; existing tools remain available.
-- **Portable zip** — `ytTrayDL-vX.Y.Z-windows-x64.zip`:
-  unzip anywhere and run `yttraydl.exe`.
-  Nothing is installed.
+- **Installer** — `ytTrayDL-vX.Y.Z-x64-Setup.exe`: a per-user installation is
+  available without admin rights, with a Start-menu shortcut and uninstaller.
+  The current release installer does not download media tools or offer separate
+  module desktop shortcuts. Settings and history remain in `%APPDATA%\ytTrayDL`.
+- **Portable zip** — `ytTrayDL-vX.Y.Z-windows-x64.zip`: extract the entire ZIP
+  into a writable folder and run `yttraydl.exe`. Its `portable.txt` marker keeps
+  app data under `ytTrayDL-data` beside the executable.
 
 Then:
 
-1. Run it. If yt-dlp is missing, open **Settings → Tools** and select **Install**
-   in the yt-dlp section. Tool download progress appears in Downloads.
-2. Copy any supported link and try it.
+1. Run the app. If yt-dlp is missing, select **Set up tools** and then **Install**
+   for an online managed download, or **Choose…** to select an existing copy.
+   Opening Settings alone does not download tools. Progress and cancellation are
+   available in Downloads and Settings.
+2. If ffmpeg is missing, use **Set up tools** again and install or choose it.
+   It is needed for merging and conversion; the managed package includes ffprobe.
+   A configured ffmpeg path overrides managed copies even when that path is
+   missing: choose a valid file or clear the custom path in **Settings → Tools**.
+3. Paste permitted links into the main window and queue them, or enable clipboard
+   monitoring and copy a supported link.
 
-Optional: enable **Start with Windows** in Settings (per-user, no admin
-needed). If ffmpeg is missing, use **Settings → Tools** to install it
-(or drop `ffmpeg.exe` next to `yttraydl.exe` / on PATH yourself).
-
-For unattended Setup, missing tools are downloaded unless `/TOOLSDOWNLOAD=skip`
-is explicitly supplied. An invalid configured ffmpeg path must be corrected or
-Setup can be run offline; a downloaded copy would not override that setting. A required download or verification failure returns a
-nonzero installer exit before application files are installed. Interactive
-failures offer **Retry**, **Skip Tools**, and **Cancel Setup**. The progress
-indicator describes the overall operation; it does not invent a percentage.
-During a download Setup waits for the bounded helper to finish before it can
-cancel. Settings, history, existing managed generations and user media survive
-failure and uninstall; a successful tool update does not roll back if a later
-application installation step fails.
+Optional: enable **Start with Windows** in Settings (per-user, no admin needed).
+Existing tools may also be placed beside the application or on PATH. Tool presence
+alone does not verify that an existing executable works. The old Inno Setup tool
+page and `/TOOLSDOWNLOAD` options apply only to the superseded Inno installer,
+not the current release installer.
 
 The same provider is available without the GUI:
 `yttraydl.exe --provision-tools all --report C:\\ExistingFolder\\new-report.json`.
 Selection may be `all`, `yt-dlp`, or `ffmpeg`; the report path must be new and
 its parent must exist. This mode does not start clipboard monitoring or a
-second UI instance. See [installer tool verification](INSTALLER-TOOLS.md).
+second UI instance. See the historical [Inno tool notes](INSTALLER-TOOLS.md)
+and [security details](../SECURITY.md) for provider verification limits.
 
 ## Configuration tour
+
+Select **Advanced** first to see every section described below. Everyday mode
+shows the common subset; any hidden values and rules remain in effect.
 
 **Settings → General** — monitoring on/off, default action (Ask /
 Auto-download), detection scope, popup position and auto-close timer,
@@ -404,7 +398,11 @@ cargo test --locked            # full test suite
 cargo clippy --all-targets --locked -- -D warnings
 ```
 
-Windows 10 and 11 are the target platforms. Release downloads include the tray application, a console companion, documentation and license notices. yt-dlp and ffmpeg remain separate tools; install them through Setup or Settings, place them beside the app, or select existing copies.
+Windows 10 and 11, 64-bit, are the product target. Release downloads include the
+tray application, a console companion, documentation and license notices.
+yt-dlp and ffmpeg remain separate tools; install them through Settings, place
+them beside the app, or select existing copies. Current release Setup does not
+install them.
 
 ## Verification and Known Limits
 

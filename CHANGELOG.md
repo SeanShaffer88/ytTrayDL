@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Offer **Set as Default** beside the download popup's folder picker when a
+  different folder is selected. The default changes only when the option is
+  checked and **Download** is clicked; otherwise the folder is for that download.
+
 ## [0.15.4] - 2026-12-06
 
 - Clarify empty custom tool paths and disable their Copy buttons, so they cannot

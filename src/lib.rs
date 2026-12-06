@@ -15,6 +15,7 @@
 //!   autostart, shell helpers (with non-Windows fallbacks).
 
 pub mod converter;
+pub mod download_folder;
 pub mod lyrics;
 pub mod player;
 pub mod process;

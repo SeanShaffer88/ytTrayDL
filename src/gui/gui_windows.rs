@@ -1783,48 +1783,12 @@ impl App {
                         });
                     }
 
-                    ui.horizontal(|ui| {
-                        ui.add_sized(egui::vec2(56.0, 24.0), egui::Label::new("Save to:"));
-                        match &popup.folder {
-                            Some(f) => {
-                                ui.label(
-                                    egui::RichText::new(truncate(
-                                        &f.file_name()
-                                            .map(|n| n.to_string_lossy().to_string())
-                                            .unwrap_or_else(|| f.display().to_string()),
-                                        22,
-                                    ))
-                                    .color(TEXT),
-                                )
-                                .on_hover_text(f.display().to_string());
-                                if ui
-                                    .small_button("Reset")
-                                    .on_hover_text("Use the default download folder")
-                                    .clicked()
-                                {
-                                    popup.folder = None;
-                                    interacted = true;
-                                }
-                            }
-                            None => {
-                                ui.label(egui::RichText::new("default folder").color(TEXT_DIM));
-                            }
-                        }
-                        if ui
-                            .small_button("Change…")
-                            .on_hover_text("Save THIS download to a different folder")
-                            .clicked()
-                        {
-                            let start = popup
-                                .folder
-                                .clone()
-                                .unwrap_or_else(|| self.settings.download_folder.clone());
-                            if let Some(f) = pick_folder(&start) {
-                                popup.folder = Some(f);
-                            }
-                            interacted = true;
-                        }
-                    });
+                    interacted |= super::popup_folder_controls::show(
+                        ui,
+                        &mut popup.folder,
+                        &self.settings.download_folder,
+                        pick_folder,
+                    );
 
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -1897,6 +1861,9 @@ impl App {
             }
             Action::Dismiss => {}
             Action::Download => {
+                self.settings_dirty |= popup
+                    .folder
+                    .apply_on_download(&mut self.settings.download_folder);
                 if popup.always_auto_domain {
                     let d = registrable(&popup.host).to_string();
                     if !self.settings.auto_domains.contains(&d) {
@@ -1921,7 +1888,7 @@ impl App {
                     popup.preset,
                     popup.already_downloaded,
                     playlist_choice,
-                    popup.folder.clone(),
+                    popup.folder.selected().map(std::path::Path::to_path_buf),
                 );
             }
             Action::SaveLater => {

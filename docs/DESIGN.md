@@ -499,6 +499,12 @@ shipped). The system:
 
 ## Verification matrix
 
+Download-popup **Set as Default**: **Unverified** interactively on Windows.
+Regression tests exercise opt-in and reset/dismissal decisions, per-download
+queue destinations, settings persistence, and the headless egui row. Native folder
+picker behavior, physical scaling, keyboard access and Windows accessibility
+still require the [interactive checklist](INTERACTIVE-VERIFICATION.md).
+
 Historical Inno module shortcut and saved-player-data installer lifecycle:
 **Partially verified** for those candidates only. Hosted Windows CI executed
 clean and published-baseline upgrade/uninstall scenarios with requested module

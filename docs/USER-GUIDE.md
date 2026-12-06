@@ -240,6 +240,13 @@ to download:
 
 ![Link detected popup](screenshots/popup.png)
 
+Use **Change…** beside **Save to** to choose a folder for that download. When
+it differs from your current default, **Set as Default** appears beside the
+button. Check it and click **Download** to use that folder as the default for
+future downloads too. Leaving it unchecked changes only this download;
+**Reset**, **Later**, dismissing the popup or closing it does not change the
+default.
+
 Settings opens in its own window — one tab at a time. General: clipboard behaviour, tray & startup, popup
 position, what happens when the queue empties:
 

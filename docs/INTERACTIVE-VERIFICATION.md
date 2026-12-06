@@ -41,6 +41,14 @@ keyboard, display, screen-reader or GPU testing.
   inspect Downloads while the app stays responsive. Separately test **Review
   Options**, invalid lines, clipboard Ask mode and auto-download. Confirm that
   settings and previously configured site rules still apply.
+- [ ] In the download popup, choose a different synthetic folder. Confirm **Set
+  as Default** appears beside **Change…**, starts unchecked and fits with a
+  long path at the display scales used in the test. Download once unchecked and
+  verify the selected folder is used without changing Settings. Download again
+  with it checked, restart and confirm the new default persists. Test reselecting
+  the current default, picker cancellation, changing to another folder, Reset,
+  Later, Not now, Ignore, window close and timeout; none should silently set a
+  default. Check the checkbox with keyboard and Windows UI Automation too.
 - [ ] Open Settings at its default and minimum sizes. Confirm everyday General,
   Downloads and Tools are reachable; select **Advanced**, visit Rules and other
   advanced controls, then return to **Everyday**. Check that saved preferences,

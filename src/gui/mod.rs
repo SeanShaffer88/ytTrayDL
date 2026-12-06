@@ -13,6 +13,7 @@ mod gui_windows;
 mod main_input;
 use main_input::MainInput;
 mod player_window;
+mod popup_folder_controls;
 mod settings_layout;
 mod tags_window;
 mod theme;
@@ -64,9 +65,8 @@ pub struct PopupRequest {
     /// just the linked item); starts from the global setting,
     /// the user can flip it in the popup for playlist links.
     pub playlist_all: bool,
-    /// Per-download output folder chosen in the popup;
-    /// `None` = the settings download folder.
-    pub folder: Option<std::path::PathBuf>,
+    /// Per-download folder override and opt-in default change.
+    pub folder: yttraydl::download_folder::DownloadFolderChoice,
     pub shown_at: Instant,
     pub last_interaction: Instant,
 }
@@ -1065,7 +1065,7 @@ impl App {
                 .unwrap_or(self.settings.default_preset),
             always_auto_domain: false,
             playlist_all: self.settings.allow_playlists,
-            folder: None,
+            folder: Default::default(),
             shown_at: Instant::now(),
             last_interaction: Instant::now(),
         });

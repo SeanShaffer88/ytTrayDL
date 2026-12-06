@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-06
+
 - Clarify empty custom tool paths and disable their Copy buttons, so they cannot
   replace the clipboard with an empty value. Give path-copy and clear actions
   distinct accessible names and avoid reserving space for unavailable clear actions.

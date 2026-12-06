@@ -22,8 +22,8 @@ Two repeated Tools captures from the supplied set were not added twice.
 
 These images document the captured visual states, not tool installation,
 keyboard behavior, accessibility or other interactions. They predate the
-unreleased empty-path and navigation-label fixes; capture those changes on a
-real Windows run before claiming their native rendering is verified.
+v0.15.4 empty-path and navigation-label fixes; capture those changes on a real
+Windows run before claiming their native rendering is verified.
 
 ## Historical captures
 

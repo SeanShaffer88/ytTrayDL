@@ -1,6 +1,6 @@
 [package]
 name = "yttraydl"
-version = "0.15.3"
+version = "0.15.4"
 edition = "2021"
 default-run = "yttraydl"
 rust-version = "1.89"

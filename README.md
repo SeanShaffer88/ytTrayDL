@@ -15,8 +15,8 @@ the queue. You can also ask it to watch for links you copy.
 
 The main window puts link entry, download defaults and the queue within reach.
 These user-provided captures show v0.15.3; personal paths are redacted and
-unreleased UI fixes are not pictured. The portable ZIP omits the image files;
-[view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
+the later tool-path and navigation changes are not pictured. The portable ZIP
+omits the image files; [view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
 
 ![ytTrayDL main window with a link editor and download controls](docs/screenshots/v0.15.3-main.png)
 

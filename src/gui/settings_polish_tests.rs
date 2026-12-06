@@ -636,3 +636,62 @@ fn missing_tool_shortcut_targets_the_correct_section_in_both_modes() {
         }
     }
 }
+
+#[test]
+fn setup_shortcut_overrides_a_previously_focused_tool_row() {
+    let size = egui::vec2(600.0, 640.0);
+    for advanced in [false, true] {
+        let mut fixture = PolishFixture::new();
+        set_advanced_mode(&fixture.ctx, advanced);
+        fixture.tab = 3;
+        fixture.draw(size, Vec::new(), 0);
+        let frame = fixture.draw(size, Vec::new(), 0);
+        let copy = frame
+            .names
+            .iter()
+            .find(|(name, _)| name == "Copy")
+            .expect("yt-dlp path copy control")
+            .1;
+        let mut focused_copy = false;
+        for _ in 0..24 {
+            fixture.draw(
+                size,
+                vec![egui::Event::Key {
+                    key: egui::Key::Tab,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                0,
+            );
+            let focused = fixture
+                .ctx
+                .memory(|memory| memory.focused())
+                .and_then(|id| fixture.ctx.read_response(id));
+            if focused.is_some_and(|response| copy.contains(response.rect.center())) {
+                focused_copy = true;
+                break;
+            }
+        }
+        assert!(
+            focused_copy,
+            "The earlier yt-dlp row must actually have focus"
+        );
+        select_tool(
+            &fixture.ctx,
+            &mut fixture.tab,
+            &mut fixture.sections,
+            &mut fixture.anchors,
+            &fixture.settings,
+            ToolFamily::FFmpeg,
+        );
+        fixture.draw(size, Vec::new(), 0);
+        let frame = fixture.draw(size, Vec::new(), 0);
+        assert_eq!(fixture.sections[3], 1);
+        assert!(frame
+            .names
+            .iter()
+            .any(|(name, _)| name.contains("custom ffmpeg path is missing")));
+    }
+}

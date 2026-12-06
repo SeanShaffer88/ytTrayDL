@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Clarify empty custom tool paths and disable their Copy buttons, so they cannot
+  replace the clipboard with an empty value. Give each path-copy action a
+  distinct accessible name and avoid reserving space for unavailable clear actions.
+- Label the Settings section menu **Jump to** to show that it navigates rather
+  than filters the current page.
+- Add user-provided v0.15.3 screenshots to the README with personal paths redacted.
+
 ## [0.15.3] - 2026-12-06
 
 - Keep Downloads, Output Folder and Settings visible in the main window; move

@@ -28,9 +28,10 @@ Settings starts with everyday **General**, **Downloads** and **Tools** controls.
 Select **Advanced** to expose **Rules** and the remaining power-user options;
 select **Everyday** to return. Hidden settings and rules continue to apply, and
 switching views does not change their values or discard rule drafts. The view
-choice lasts for the current app session. Use the section menu and Previous/Next
-page controls to reach settings. Pages, lists and long choices are bounded rather
-than scrolling; resizing changes how many fit. The older
+choice lasts for the current app session. Use **Jump to** at the standard size
+or Previous/Next page controls to reach settings. The menu jumps to a section;
+a page can contain more than one section. Pages, lists and long choices are
+bounded rather than scrolling; resizing changes how many fit. The older
 [Settings layout notes](SETTINGS-POLISH-0.14.0.md) describe the previous layout.
 
 ## Everyday Use
@@ -228,7 +229,9 @@ click once to show it, click again to hide it.
 
 ## Historical Screenshots
 
-These older captures show earlier layouts, not v0.15.0. The current main window and Settings use compact framed panels and paged controls.
+These older captures show layouts before v0.15.3. See the [README](../README.md#screenshots)
+for newer user-provided captures. The main window and Settings use compact framed
+panels and paged controls.
 
 ![Control panel](screenshots/panel.png)
 
@@ -441,8 +444,9 @@ MIT — see [LICENSE](../LICENSE). ytTrayDL drives yt-dlp as a separate
 program; yt-dlp is published by its authors under the Unlicense.
 
 Settings value choices use radio buttons. Short groups are visible directly;
-larger groups open in a radio-button menu. Settings sections can be selected directly from the section menu. Pages and
-long lists remain paginated to keep Settings usable at compact sizes.
+larger groups open in a radio-button menu. Use **Jump to** to navigate directly
+to a section at the standard size. Pages and long lists remain paginated to keep
+Settings usable at compact sizes.
 
 ## Command line for local AI and scripts
 

@@ -1,45 +1,38 @@
 # Screenshot capture list
 
-Screenshots must be real captures from a Windows run (Win+Shift+S,
-drag around the window, save with the exact filename into this
-folder). Captured so far: `settings.png` and `hide-icon.png`
-(v0.2.5, 2026-10-23); `panel.png` and `popup.png` (v0.2.7,
-2026-10-23). Refreshed from a v0.4.0 run (2026-10-23):
-`panel.png`, `settings.png`, `hide-icon.png`, plus the three
-remaining Settings tabs (`settings-downloads.png`,
-`settings-domains.png`, `settings-ytdlp.png`) — all seven are
-in the README. Refreshed from a v0.6.0 run (2026-10-27):
-`panel.png` and the four Settings captures (`settings.png`,
-`settings-downloads.png`, `settings-domains.png`,
-`settings-ytdlp.png`) — the premium design. `popup.png` and
-`hide-icon.png` still show the pre-0.6.0 design; fresh
-captures of those two are owed when convenient. The list is
-otherwise complete: a `downloads.png`
-(Downloads window) capture was dropped at SEAN's direction
-on 2026-10-23 — the Downloads window stays undocumented by
-screenshot unless he asks again.
+Use real captures from a Windows run, not rendered or generated substitutes.
+Remove personal links and paths before publishing. Record the app version and
+keep older captures labeled as historical rather than treating them as evidence
+for a newer build.
 
-| File | What to capture |
+## User-provided v0.15.3 captures
+
+The screenshots supplied on 2026-12-06 show the following views. They are used
+in the [README](../../README.md#screenshots); personal paths have been redacted.
+Two repeated Tools captures from the supplied set were not added twice.
+
+| File | View |
 | --- | --- |
-| `panel.png` | The main window on its own (Settings closed), default size, showing the paste editor, queue action, clipboard controls and tool status. |
-| `popup.png` | The "Link detected" popup right after copying a real video link, once the title/uploader/duration have filled in. |
-| `settings.png` | The Settings window (its own window since 0.5.1), General tab visible. |
-| `settings-downloads.png` | The same window, Downloads tab visible. |
-| `settings-domains.png` | The same window, Domains & rules tab visible. |
-| `settings-ytdlp.png` | The same window, yt-dlp tab visible. |
-| `hide-icon.png` | The "Hide the tray icon?" confirmation dialog. |
+| `v0.15.3-main.png` | Main window with the link editor and download controls. |
+| `v0.15.3-settings-general.png` | Everyday General settings. |
+| `v0.15.3-settings-downloads.png` | Everyday Downloads settings. |
+| `v0.15.3-settings-tools.png` | Everyday Tools settings. |
+| `v0.15.3-settings-advanced-ytdlp.png` | Advanced Tools, yt-dlp and update check. |
+| `v0.15.3-settings-advanced-ffmpeg.png` | Advanced Tools, ffmpeg and data management. |
 
-Tips: default window sizes (don't maximize), no personal links or
-file paths you wouldn't want public, PNG format.
+These images document the captured visual states, not tool installation,
+keyboard behavior, accessibility or other interactions. They predate the
+unreleased empty-path and navigation-label fixes; capture those changes on a
+real Windows run before claiming their native rendering is verified.
 
-## Owed for v0.15.0 (2026-12-01 review)
+## Historical captures
 
-All existing captures predate the v0.14.0 compact main window and
-must be re-captured from a real Windows run of the current build:
-`panel.png`, `popup.png`, `settings.png`, `settings-downloads.png`,
-`settings-domains.png`, `settings-ytdlp.png`, `hide-icon.png`.
-The revised main window, Local tools menu and Everyday/Advanced Settings also
-need real current-build captures; use Advanced for the Rules image. New windows
-with no capture at all: the Downloads window, the Video Encoder, Lyrics & Tags,
-and the Player. Do not substitute rendered or generated images — captures come
-from SEAN's machine only.
+The older `panel.png`, `popup.png`, `settings.png`, `settings-downloads.png`,
+`settings-domains.png`, `settings-ytdlp.png` and `hide-icon.png` show v0.6.0
+or earlier layouts. They remain in the historical section of the
+[user guide](../USER-GUIDE.md#historical-screenshots), not as current screenshots.
+
+Still needed when convenient: current-build captures of the link popup, Rules,
+Local tools menu, hide-icon confirmation, Player, Lyrics & Tags and Video
+Encoder. The Downloads window screenshot was previously dropped at Sean's
+direction and should not be added unless requested.

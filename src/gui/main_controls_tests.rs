@@ -6,6 +6,7 @@ struct Draw {
     body: egui::Rect,
     used: egui::Rect,
     labels: Vec<(String, egui::Rect)>,
+    roles: Vec<(String, String)>,
 }
 
 struct Harness {
@@ -13,6 +14,7 @@ struct Harness {
     input: MainInput,
     monitoring: bool,
     auto: bool,
+    missing: Option<ToolFamily>,
 }
 
 impl Harness {
@@ -27,6 +29,7 @@ impl Harness {
             input,
             monitoring: false,
             auto: false,
+            missing: Some(ToolFamily::YtDlp),
         }
     }
 
@@ -55,13 +58,15 @@ impl Harness {
                             &mut self.input,
                             &mut self.monitoring,
                             &mut self.auto,
-                            "Media tools need attention — Open Settings",
+                            "yt-dlp required for downloads",
                             "Best video + audio",
+                            self.missing,
                         );
                         observed = Some((controls, body, child.min_rect()));
                     });
             },
         );
+        let mut roles = Vec::new();
         let labels = output
             .platform_output
             .accesskit_update
@@ -71,6 +76,7 @@ impl Harness {
             .filter_map(|(_, node)| {
                 let label = node.label().or_else(|| node.value())?.to_owned();
                 let r = node.bounds()?;
+                roles.push((label.clone(), format!("{:?}", node.role())));
                 Some((
                     label,
                     egui::Rect::from_min_max(
@@ -86,7 +92,41 @@ impl Harness {
             body,
             used,
             labels,
+            roles,
         }
+    }
+
+    fn click(&mut self, size: egui::Vec2, label: &str) -> Draw {
+        self.draw(size, Vec::new());
+        let snapshot = self.draw(size, Vec::new());
+        let pos = snapshot
+            .labels
+            .iter()
+            .find(|(name, _)| name == label)
+            .unwrap_or_else(|| panic!("Missing main action {label}: {:?}", snapshot.labels))
+            .1
+            .center();
+        self.draw(
+            size,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        self.draw(
+            size,
+            vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        )
     }
 
     fn focus_editor(&mut self) {
@@ -163,7 +203,7 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                 assert!(drawn.controls.editor_rect.height() >= 3.0 * line);
                 assert!(drawn.body.contains_rect(drawn.controls.queue_button.rect));
                 assert!(drawn.body.contains_rect(drawn.controls.review_button.rect));
-                assert_eq!(drawn.controls.buttons.len(), 6);
+                assert_eq!(drawn.controls.buttons.len(), MAIN_ACTIONS.len());
                 for (_, response) in &drawn.controls.buttons {
                     assert!(drawn.body.contains_rect(response.rect));
                     assert!(response.rect.height() >= 30.0);
@@ -181,6 +221,100 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
             }
         }
     }
+}
+
+#[test]
+fn optional_local_tools_open_from_one_menu_without_disturbing_the_download_draft() {
+    let size = egui::vec2(480.0, 420.0);
+    for (label, action) in [
+        ("Player", MainAction::Player),
+        ("Lyrics & Tags", MainAction::Tags),
+        ("Video Encoder", MainAction::Encoder),
+    ] {
+        let mut fixture = Harness::new("https://example.invalid/keep");
+        fixture.draw(size, Vec::new());
+        let closed = fixture.draw(size, Vec::new());
+        assert!(closed.labels.iter().all(|(name, _)| name != label));
+        assert_eq!(fixture.input.preview.as_ref().unwrap().urls.len(), 1);
+        fixture.click(size, "Local tools…");
+        let opened = fixture.draw(size, Vec::new());
+        assert!(opened.labels.iter().any(|(name, _)| name == label));
+        assert!(opened
+            .labels
+            .iter()
+            .any(|(name, _)| name.contains("Separate ffplay required")));
+        assert!(opened
+            .labels
+            .iter()
+            .any(|(name, _)| name.contains("Hardware encoding is experimental")));
+        let selected = fixture.click(size, label);
+        assert_eq!(selected.controls.local_action, Some(action));
+        assert!(!selected.controls.queue && !selected.controls.review);
+        assert_eq!(fixture.input.text, "https://example.invalid/keep");
+    }
+}
+
+#[test]
+fn local_tools_menu_can_be_opened_from_keyboard_without_queueing() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = Harness::new("https://example.invalid/keep");
+    fixture.draw(size, Vec::new());
+    let drawn = fixture.draw(size, Vec::new());
+    let menu = drawn
+        .controls
+        .buttons
+        .iter()
+        .find(|(action, _)| *action == MainAction::LocalTools)
+        .unwrap();
+    menu.1.request_focus();
+    let opened = fixture.draw(size, vec![enter(egui::Modifiers::NONE)]);
+    assert!(!opened.controls.queue && !opened.controls.review);
+    assert!(opened.labels.iter().any(|(label, _)| label == "Player"));
+    assert_eq!(fixture.input.text, "https://example.invalid/keep");
+}
+
+#[test]
+fn clipboard_switches_expose_names_and_checkbox_roles_to_accesskit() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = Harness::new("");
+    fixture.draw(size, Vec::new());
+    let drawn = fixture.draw(size, Vec::new());
+    for name in ["Monitor clipboard", "Auto-download copied links"] {
+        assert!(drawn
+            .roles
+            .iter()
+            .any(|(label, role)| label == name && role == "CheckBox"));
+    }
+    let monitoring = fixture.click(size, "Monitor clipboard");
+    assert!(monitoring.controls.monitoring_changed && fixture.monitoring);
+    let automatic = fixture.click(size, "Auto-download copied links");
+    assert!(automatic.controls.auto_changed && fixture.auto);
+}
+
+#[test]
+fn missing_tool_guidance_is_explicit_and_does_not_submit_links() {
+    assert_eq!(missing_tool(false, false, false), None);
+    assert_eq!(missing_tool(true, false, false), Some(ToolFamily::YtDlp));
+    assert_eq!(missing_tool(true, false, true), Some(ToolFamily::YtDlp));
+    assert_eq!(missing_tool(true, true, false), Some(ToolFamily::FFmpeg));
+    assert_eq!(missing_tool(true, true, true), None);
+    let size = egui::vec2(480.0, 420.0);
+    for family in [ToolFamily::YtDlp, ToolFamily::FFmpeg] {
+        let mut fixture = Harness::new("https://example.invalid/keep");
+        fixture.missing = Some(family);
+        let selected = fixture.click(size, "Set up tools");
+        assert_eq!(selected.controls.setup_tools, Some(family));
+        assert!(!selected.controls.queue && !selected.controls.review);
+        assert_eq!(fixture.input.text, "https://example.invalid/keep");
+    }
+    let mut fixture = Harness::new("https://example.invalid/keep");
+    fixture.missing = None;
+    fixture.draw(size, Vec::new());
+    let drawn = fixture.draw(size, Vec::new());
+    assert!(drawn
+        .labels
+        .iter()
+        .all(|(label, _)| label != "Set up tools"));
 }
 
 #[test]

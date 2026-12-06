@@ -1899,7 +1899,10 @@ impl App {
         self.relocalize_binaries();
         match result {
             Ok(_) => {
-                self.toast(format!("{name} is ready."), ToastKind::Success);
+                self.toast(
+                    format!("Managed {name} installed; checking the active tool."),
+                    ToastKind::Success,
+                );
             }
             Err(error) => self.toast(
                 format!(

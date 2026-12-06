@@ -1,6 +1,12 @@
-# Installer Tool Provisioning
+# Historical Inno installer tool provisioning
 
-The installer remains per-user and does not change PATH or require elevation.
+> **Historical:** this page records the superseded Inno installer and its
+> evidence. Since 0.15.1, release packages use CrimsonInstall and do not
+> download yt-dlp or ffmpeg during Setup. Provision them explicitly in the app
+> or with the documented CLI. The Inno page, command-line switches and hosted
+> results below do not qualify the current release installer.
+
+The historical Inno installer was per-user and did not change PATH or require elevation.
 Latest stable official yt-dlp and Gyan ffmpeg essentials downloads are resolved
 by the application's canonical provider. Downloading instead of bundling keeps
 the installer small and makes the versions current at install time; bundling

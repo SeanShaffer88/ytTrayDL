@@ -1,5 +1,9 @@
 # Settings Polish — 0.14.0
 
+> Historical candidate contract. The current Settings UI has Everyday and
+> Advanced views; see the [user guide](USER-GUIDE.md). The results below do not
+> qualify the revised UI.
+
 Settings uses the main window's existing FluentGruv surfaces and semantic colors.
 The normal header identifies Settings, explains that changes save automatically,
 and offers Close. Compact windows retain the native title-bar close control.

@@ -50,6 +50,64 @@ pub(super) const SECTIONS: [&[&str]; 4] = [
     &["yt-dlp", "ffmpeg", "Data", "Reset"],
 ];
 
+// Presentation state only: never serialize a mode or modify hidden preferences.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum SettingsJump {
+    #[default]
+    None,
+    ModeChange,
+    ToolSetup,
+}
+
+fn advanced_mode(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(egui::Id::new("yttraydl-settings-advanced"))
+            .unwrap_or(false)
+    })
+}
+
+fn set_advanced_mode(ctx: &egui::Context, advanced: bool) {
+    ctx.data_mut(|data| data.insert_temp(egui::Id::new("yttraydl-settings-advanced"), advanced));
+}
+
+fn everyday_row(tab: usize, row: &str) -> bool {
+    match tab {
+        0 => matches!(
+            row,
+            "monitor"
+                | "action"
+                | "tray"
+                | "startup"
+                | "close"
+                | "notify-complete"
+                | "notify-error"
+        ),
+        1 => matches!(
+            row,
+            "folder"
+                | "preset"
+                | "format"
+                | "container"
+                | "audio-quality"
+                | "subtitles"
+                | "languages"
+                | "playlists"
+        ),
+        3 => matches!(
+            row,
+            "ytdlp-status"
+                | "ytdlp-install"
+                | "ytdlp-path"
+                | "ytdlp-clear"
+                | "ffmpeg-status"
+                | "ffmpeg-install"
+                | "ffmpeg-path"
+                | "ffmpeg-clear"
+        ),
+        _ => false,
+    }
+}
+
 pub(super) fn rows(tab: usize, section: usize, s: &Settings) -> Vec<&'static str> {
     match (tab, section) {
         (0, 0) => vec!["monitor", "action", "scope", "dedupe"],
@@ -741,7 +799,11 @@ pub(super) fn render_row(
                 note(ui, &format!("Version {version} — {source}"));
                 tool_path_row(ui, path);
             } else {
-                note(ui, "yt-dlp not found. Install it to enable downloads.");
+                note(ui, "yt-dlp is required to download media.");
+                note(
+                    ui,
+                    "Install uses the internet; Choose selects an existing copy.",
+                );
             }
         }
         "ytdlp-install" => {
@@ -807,14 +869,23 @@ pub(super) fn render_row(
                 note(ui, &text);
             }
         }
-        "ffmpeg-status" => note(
-            ui,
+        "ffmpeg-status" => {
             if tools.ffmpeg_ok {
-                "ffmpeg found — merging and MP3 conversion available."
+                note(ui, "ffmpeg found — used for merging and conversion.");
+            } else if !s.ffmpeg_path.as_os_str().is_empty() {
+                note(
+                    ui,
+                    "The custom ffmpeg path is missing and overrides managed tools.",
+                );
+                note(ui, "Choose a valid copy or clear the custom path below.");
             } else {
-                "ffmpeg missing — merging and MP3 conversion need it."
-            },
-        ),
+                note(ui, "ffmpeg is needed for merging and conversion.");
+                note(
+                    ui,
+                    "Install uses the internet; Choose selects an existing copy.",
+                );
+            }
+        }
         "ffmpeg-install" => {
             ui.horizontal(|ui| {
                 if ui
@@ -1166,6 +1237,54 @@ pub(super) fn flat_rows(tab: usize, s: &Settings) -> Vec<(usize, &'static str)> 
         .collect()
 }
 
+fn visible_flat_rows(tab: usize, s: &Settings, advanced: bool) -> Vec<(usize, &'static str)> {
+    flat_rows(tab, s)
+        .into_iter()
+        .filter(|(_, row)| advanced || everyday_row(tab, row))
+        .collect()
+}
+
+fn visible_sections(tab: usize, s: &Settings, advanced: bool) -> Vec<usize> {
+    (0..SECTIONS[tab].len())
+        .filter(|&section| {
+            advanced
+                || rows(tab, section, s)
+                    .iter()
+                    .any(|row| everyday_row(tab, row))
+        })
+        .collect()
+}
+
+/// The first-run shortcut changes navigation only. It works in either view and
+/// never starts a download or overwrites a draft or persisted setting.
+pub(super) fn select_tool(
+    ctx: &egui::Context,
+    tab: &mut usize,
+    sections: &mut [usize; 4],
+    anchors: &mut [usize; 4],
+    s: &Settings,
+    family: ToolFamily,
+) {
+    let section = match family {
+        ToolFamily::YtDlp => 0,
+        ToolFamily::FFmpeg => 1,
+    };
+    *tab = 3;
+    sections[3] = section;
+    anchors[3] = visible_flat_rows(3, s, advanced_mode(ctx))
+        .iter()
+        .position(|(index, _)| *index == section)
+        .unwrap_or(0);
+    // The Settings viewport will move focus away from any previously focused
+    // row, so it cannot pull this explicit navigation back to the old page.
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::new("yttraydl-settings-jump"),
+            SettingsJump::ToolSetup,
+        )
+    });
+}
+
 fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
     ui.push_id(
         ("settings-operation", operation.progress.operation_id),
@@ -1289,6 +1408,14 @@ pub(super) fn render(
 ) -> bool {
     ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
     let mut close = false;
+    let mut advanced = advanced_mode(ui.ctx());
+    let mut jump = ui.ctx().data_mut(|data| {
+        data.remove_temp::<SettingsJump>(egui::Id::new("yttraydl-settings-jump"))
+            .unwrap_or_default()
+    });
+    if !advanced && *tab == 2 {
+        *tab = 0;
+    }
     let compact = ui.available_height() < 500.0;
     #[cfg(test)]
     let mut chrome = SettingsChrome::default();
@@ -1325,18 +1452,24 @@ pub(super) fn render(
         .inner_margin(3)
         .show(ui, |ui| {
             ui.push_id("settings-tabs", |ui| {
-                let share =
-                    ((ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0).floor();
+                let visible_tabs: &[(usize, &str)] = if advanced {
+                    &[(0, "General"), (1, "Downloads"), (2, "Rules"), (3, "Tools")]
+                } else {
+                    &[(0, "General"), (1, "Downloads"), (3, "Tools")]
+                };
+                // The mode control shares this row even at the minimum height.
+                let count = visible_tabs.len() + 1;
+                let share = ((ui.available_width()
+                    - (count - 1) as f32 * ui.spacing().item_spacing.x)
+                    / count as f32)
+                    .floor();
                 ui.horizontal(|ui| {
-                    for (index, label) in ["General", "Downloads", "Rules", "Tools"]
-                        .iter()
-                        .enumerate()
-                    {
+                    for &(index, label) in visible_tabs {
                         let selected = *tab == index;
-                        if ui
+                        let response = ui
                             .add_sized(
                                 [share, ui.spacing().interact_size.y],
-                                egui::Button::new(egui::RichText::new(*label).color(if selected {
+                                egui::Button::new(egui::RichText::new(label).color(if selected {
                                     TEXT_INVERSE
                                 } else {
                                     TEXT
@@ -1344,11 +1477,37 @@ pub(super) fn render(
                                 .selected(selected)
                                 .truncate(),
                             )
-                            .on_hover_text(*label)
-                            .clicked()
-                        {
+                            .on_hover_text(label);
+                        // Focus a harmless navigation control, not Install: the
+                        // user must explicitly choose whether to download tools.
+                        if jump == SettingsJump::ToolSetup && index == 3 {
+                            response.request_focus();
+                        }
+                        if response.clicked() {
                             *tab = index;
                         }
+                    }
+                    let label = if advanced { "Everyday" } else { "Advanced" };
+                    if ui
+                        .add_sized(
+                            [share, ui.spacing().interact_size.y],
+                            egui::Button::new(label).truncate(),
+                        )
+                        .on_hover_text(if advanced {
+                            "Show everyday settings"
+                        } else {
+                            "Show advanced settings, including site rules"
+                        })
+                        .clicked()
+                    {
+                        advanced = !advanced;
+                        set_advanced_mode(ui.ctx(), advanced);
+                        *sections = [0; 4];
+                        *anchors = [0; 4];
+                        if !advanced && *tab == 2 {
+                            *tab = 0;
+                        }
+                        jump = SettingsJump::ModeChange;
                     }
                 });
             });
@@ -1363,7 +1522,11 @@ pub(super) fn render(
         compact_progress(ui, operation);
     }
     let labels = SECTIONS[*tab];
-    sections[*tab] = sections[*tab].min(labels.len() - 1);
+    let available_sections = visible_sections(*tab, s, advanced);
+    if !available_sections.contains(&sections[*tab]) {
+        sections[*tab] = available_sections[0];
+        anchors[*tab] = 0;
+    }
     let old_section = sections[*tab];
     if !compact || *tab == 2 {
         let navigation = egui::Frame::NONE
@@ -1382,10 +1545,9 @@ pub(super) fn render(
                     } else {
                         ui.horizontal(|ui| {
                             ui.label("Section");
-                            let options: Vec<_> = labels
+                            let options: Vec<_> = available_sections
                                 .iter()
-                                .enumerate()
-                                .map(|(index, label)| (index, *label))
+                                .map(|&index| (index, labels[index]))
                                 .collect();
                             paged_choice(ui, "Section", &mut sections[*tab], &options);
                         });
@@ -1405,7 +1567,7 @@ pub(super) fn render(
             .map(|row| (sections[*tab], row))
             .collect()
     } else {
-        flat_rows(*tab, s)
+        visible_flat_rows(*tab, s, advanced)
     };
     if old_section != sections[*tab] {
         anchors[*tab] = all
@@ -1440,7 +1602,7 @@ pub(super) fn render(
     let body_height = (body_outer - margin.y).max(1.0);
     let body_width = (ui.available_width() - margin.x).max(1.0);
     let focus_cache = ui.id().with(("settings-focus-rows", *tab));
-    if old_section == sections[*tab] {
+    if jump == SettingsJump::None && old_section == sections[*tab] {
         if let Some(focused) = ui
             .memory(|memory| memory.focused())
             .and_then(|id| ui.ctx().read_response(id))

@@ -15,21 +15,23 @@ the queue. You can also ask it to watch for links you copy.
 
 Choose one download from the release page:
 
-- **Installer:** `ytTrayDL-v0.15.0-x64-Setup.exe`. Run it for a normal
-  Windows installation with Start-menu shortcuts and an uninstaller. You do not
+- **Installer:** `ytTrayDL-vX.Y.Z-x64-Setup.exe`. Run it for a normal
+  Windows installation with a Start-menu shortcut and an uninstaller. You do not
   need administrator access. The installer is built with CrimsonInstall,
   Sean Shaffer's own setup packager.
-- **Portable:** `ytTrayDL-v0.15.0-windows-x64.zip`. Extract the whole ZIP to a
+- **Portable:** `ytTrayDL-vX.Y.Z-windows-x64.zip`. Extract the whole ZIP to a
   writable folder and run `yttraydl.exe`. Keep its included files together.
 
 ytTrayDL uses **yt-dlp** to fetch media and **ffmpeg** to merge video and audio
 or convert files. The ffmpeg download includes **ffprobe**, which reads media
 information.
 
-Open **Settings → Tools** to install missing tools or choose copies you already
-have. Tool downloads need an internet connection; you can see progress and cancel
-an operation in the app. Then choose your folder and quality in
-**Settings → Downloads**.
+The installer does not download these tools. When one is missing, select
+**Set up tools** in the main window, then choose **Install** or select a copy
+you already have. Start with yt-dlp; repeat for ffmpeg if needed. Tool downloads
+require an internet connection, show progress in Downloads and can be cancelled.
+You can also find these controls in **Settings → Tools**. Choose your folder and
+quality in **Settings → Downloads**.
 
 ## Paste Links and Queue Downloads
 
@@ -69,27 +71,25 @@ to bring it back. Closing the main window follows the close action you choose in
 
 ## Make It Work Your Way
 
-Settings has four tabs, with a section menu and Previous/Next page buttons.
-You can reach its controls and long lists without scrolling.
-
-- **General:** clipboard behavior, notifications, startup, tray icon and closing.
-- **Downloads:** folder, video or audio quality, subtitles, filenames and limits.
-- **Rules:** ignored or allowed sites, automatic downloads, quality by site,
-  watched channels and links to ignore.
-- **Tools:** yt-dlp and ffmpeg locations, updates, settings import/export and data.
+Settings opens with everyday **General**, **Downloads** and **Tools** controls.
+Select **Advanced** for site rules, filenames, limits, automation, data management
+and the other power-user options; **Everyday** returns to the shorter view. Hidden
+settings and rules still apply, and switching views does not reset them. Use the
+section menu and Previous/Next buttons to reach controls without scrolling.
 
 ## Work With Local Media
 
-The main window also has shortcuts for:
+The optional **Local tools…** menu in the main window contains:
 
 - **Player:** queue local audio and video files. Playback needs **ffplay**, which
   you must install separately; the managed ffmpeg download does not include it.
-  The player does not stream web links.
+  The player does not stream web links, and its interactive Windows controls
+  remain unverified.
 - **Lyrics & Tags:** inspect and edit song details, lyrics and cover art, then
   export a new copy. Optional online lyrics search needs an internet connection.
 - **Video Encoder:** convert or trim local video and audio files. Hardware
-  encoding needs a compatible GPU, driver and ffmpeg build; real-hardware testing
-  remains incomplete. Check converted files before relying on them.
+  encoding is experimental and unverified on real GPUs; it needs a compatible
+  GPU, driver and ffmpeg build. Check converted files before relying on them.
 
 ## Your Data and Privacy
 
@@ -99,7 +99,12 @@ use the network. Clicking **Search** in Lyrics & Tags sends the entered song tit
 and artist to LRCLIB to look for lyrics.
 
 A normal installation stores settings, history and managed tools in
-`%APPDATA%\ytTrayDL`. Uninstalling keeps this data and your downloaded media.
+`%APPDATA%\ytTrayDL`, separate from the application folder. **Before uninstalling,
+move or back up any personal files inside the installation folder.** The current
+release uninstaller may remove everything in that folder, including downloaded
+media and other files you placed there. Keep downloads outside it. See the
+[installer verification notes](docs/INSTALLER-VERIFICATION.md#uninstall-data-safety).
+
 The portable ZIP stores app data in `ytTrayDL-data` beside the executable through
 its included `portable.txt` marker. Keep that folder if you move or back up the app.
 

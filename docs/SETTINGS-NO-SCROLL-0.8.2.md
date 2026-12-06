@@ -1,5 +1,9 @@
 # Settings Without Scrolling — 0.8.2
 
+> Historical candidate contract. Bounded pages remain, but the current Settings
+> UI has Everyday and Advanced views; see the [user guide](USER-GUIDE.md).
+> Evidence below is not qualification of the revised UI.
+
 Settings must not introduce vertical or horizontal scrollbars, including choice
 popups. This is a product constraint. The native window remains resizable;
 related controls share pages when space permits, and smaller layouts split at

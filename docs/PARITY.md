@@ -16,7 +16,7 @@ evidence state of each behaviour.
 
 ytTrayDL is a front-end, not a re-implementation. The GUI exposes
 curated presets plus the user's own extra yt-dlp arguments
-(Settings → Downloads), which is the supported escape hatch for
+(Settings → Advanced → Downloads → Advanced), which is the supported escape hatch for
 anything the presets do not cover. Not exposed as first-class
 controls: arbitrary format-sort strings beyond the custom preset,
 extractor-specific arguments except via extra args, and per-item
@@ -44,8 +44,12 @@ all opt-in rather than silent:
 
 ## Against dedicated local-media tools — not the goal
 
+These remain optional extras under the main window's **Local tools…** menu;
+the tray and direct-launch entry points remain available.
+
 - **Player:** a queue manager around an external ffplay window;
-  no embedded playback, no streaming, no library database.
+  ffplay is installed separately, and interactive Windows playback controls
+  remain unverified. No embedded playback, streaming or library database.
 - **Lyrics & Tags:** edits land in a new copy; some tags, lyrics
   or artwork may not survive an ffmpeg remux (see USER-GUIDE).
 - **Video Encoder:** software encoding is the supported path.

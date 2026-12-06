@@ -21,7 +21,7 @@ screenshot unless he asks again.
 
 | File | What to capture |
 | --- | --- |
-| `panel.png` | The main window on its own (Settings closed), default size, showing the yt-dlp/ffmpeg status lines. Bonus: one recent download in the activity area. |
+| `panel.png` | The main window on its own (Settings closed), default size, showing the paste editor, queue action, clipboard controls and tool status. |
 | `popup.png` | The "Link detected" popup right after copying a real video link, once the title/uploader/duration have filled in. |
 | `settings.png` | The Settings window (its own window since 0.5.1), General tab visible. |
 | `settings-downloads.png` | The same window, Downloads tab visible. |
@@ -38,7 +38,8 @@ All existing captures predate the v0.14.0 compact main window and
 must be re-captured from a real Windows run of the current build:
 `panel.png`, `popup.png`, `settings.png`, `settings-downloads.png`,
 `settings-domains.png`, `settings-ytdlp.png`, `hide-icon.png`.
-New windows with no capture at all: the Downloads window, the
-Video Encoder, Lyrics & Tags, and the Player. Do not substitute
-rendered or generated images — captures come from SEAN's machine
-only.
+The revised main window, Local tools menu and Everyday/Advanced Settings also
+need real current-build captures; use Advanced for the Rules image. New windows
+with no capture at all: the Downloads window, the Video Encoder, Lyrics & Tags,
+and the Player. Do not substitute rendered or generated images — captures come
+from SEAN's machine only.

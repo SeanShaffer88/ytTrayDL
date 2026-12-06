@@ -1,5 +1,16 @@
 # ytTrayDL — design notes
 
+## Current download-focused UI
+
+**Unverified:** interactive Windows behavior for the revised main navigation,
+missing-tool setup shortcut, Everyday/Advanced Settings and accessible clipboard
+switches. Headless regression tests cover intended rendering, navigation and
+state preservation but cannot establish native focus, UI Automation, screen
+reader behavior or real tool installation. The [interactive checklist](INTERACTIVE-VERIFICATION.md)
+and [roadmap](../ROADMAP.md) track the remaining work. The release installer
+since 0.15.1 does not install media tools; older Inno evidence below applies
+only to that superseded installer and exact historical candidates.
+
 ## Subsequent hosted validation
 
 The Windows CI run 45482072492 passed the owned two-process fixture for URL,
@@ -482,9 +493,10 @@ shipped). The system:
 
 ## Verification matrix
 
-Module shortcut and saved-player-data installer lifecycle: **Partially verified**.
-Hosted Windows CI executes clean and published-baseline upgrade/uninstall
-scenarios with requested module shortcuts and with optional shortcuts disabled.
+Historical Inno module shortcut and saved-player-data installer lifecycle:
+**Partially verified** for those candidates only. Hosted Windows CI executed
+clean and published-baseline upgrade/uninstall scenarios with requested module
+shortcuts and with optional shortcuts disabled.
 It checks each shortcut target and exact argument, removal, and byte preservation
 and real library loading of saved player queue/options. This does not exercise
 shortcut activation, module GUI lifecycle, physical input or display scaling.
@@ -527,9 +539,12 @@ validation. Filtering changes only the view, not playback order.
 
 Optional saved player queue: **Unverified** interactively on Windows. Tests
 cover bounded versioned storage, overwrite and invalid-file handling. Storage is
-explicitly requested, keeps paths but not media, and is not auto-loaded; app data
-is retained on uninstall. GUI lifecycle, inaccessible media and portable-mode
-storage still require interactive Windows validation.
+explicitly requested, keeps paths but not media, and is not auto-loaded. A normal
+installation stores app data outside the application folder; current installer
+uninstall behavior has not been verified, and its
+[data-safety warning](INSTALLER-VERIFICATION.md#uninstall-data-safety) applies.
+GUI lifecycle, inaccessible media and portable-mode storage still require
+interactive Windows validation.
 
 Local player: **Unverified** on Windows and no real ffplay playback has been
 run in the development sandbox. An isolated Linux harness covers queue bounds,
@@ -689,11 +704,12 @@ The [release contract](RELEASE-0.8.0.md) describes current automated checks and
 limits. Preserve earlier field reports as historical observations; this table
 supersedes their pending status only for the exact areas listed above.
 
-## Current 0.8.2 Settings Verification
+## Historical 0.8.2 Settings Verification
 
-The [Settings without scrolling contract](SETTINGS-NO-SCROLL-0.8.2.md) defines the
-current bounded-page behavior and verification matrix. Earlier field reports and
-0.8.1 responsiveness results above remain historical.
+The [Settings without scrolling contract](SETTINGS-NO-SCROLL-0.8.2.md) records
+that candidate's bounded-page behavior and verification matrix. Settings has since
+changed; see the [current guide](USER-GUIDE.md). Earlier field reports and 0.8.1
+responsiveness results above remain historical.
 
 | Area | Candidate status | Scope / limitation |
 |---|---|---|
@@ -720,25 +736,26 @@ temporary directory. Progress reports the current method and final counts.
 See [ROADMAP.md](../ROADMAP.md) for validation status.
 
 
-### Main window no-scroll revision
+### Historical main window no-scroll revision
 
-The fixed main panel renders no scroll area. Its navigation labels, in reading
-order, are Player, Lyrics & Tags, Video Encoder, Settings, Downloads and Output
-Folder, without ellipses. Short work areas use two columns in reading order.
+The previous fixed main panel used a six-button navigation grid for Player,
+Lyrics & Tags, Video Encoder, Settings, Downloads and Output Folder. That grid
+was superseded by the download-focused navigation described at the top of this
+document. Its headless layout evidence and screenshots apply only to that earlier
+candidate, not the revised UI.
+
 Active downloads, history, saved links, ignored links, failure retry/dismissal,
-and managed-tool progress/cancellation are reachable in Downloads; tool setup
+and managed-tool progress/cancellation remain reachable in Downloads; tool setup
 remains in Settings → Tools. Starting a tool operation opens Downloads for
-progress. The headless egui layout regression covers the actual controls and
-button bounds; physical Windows rendering, focus and high-DPI behaviour remain
-unverified for this revision. Existing screenshots are historical, not a
-capture of this candidate.
+progress. Interactive Windows rendering, focus and high-DPI behaviour of the
+revised UI remain unverified.
 
 
 ### Main panel spacing and auxiliary window placement
 
-The fixed main panel distributes available vertical space across its navigation
-buttons, leaving only the normal body/footer gap. Settings, Downloads, Player,
-Lyrics & Tags, Video Encoder and About align their outer top-left corner to the
+The fixed main panel reserves space for its controls and gives additional
+vertical space to the batch editor. Settings, Downloads, Player, Lyrics & Tags,
+Video Encoder and About align their outer top-left corner to the
 main window once per opening on Windows. The target keeps its size and is
 clamped to the main monitor work area, so edge cases can change its exact
 position. Existing Settings and Downloads saved sizes are restored first; their
@@ -751,11 +768,11 @@ interactive Windows placement, visual spacing and mixed-DPI behaviour are
 unverified for this revision. Historical verification above applies to its
 original candidate, not the new alignment policy.
 
-## Current 0.14.0 Main Window and Batch Input
+## Historical 0.14.0 Main Window and Batch Input
 
-The [manual batch-input contract](MANUAL-BATCH-INPUT.md) scopes the new compact
-layout and explicit multi-link queueing. Historical layout and release evidence
-above remains historical.
+The 0.14.0 candidate added compact layout and explicit multi-link queueing. The
+[current batch-input notes](MANUAL-BATCH-INPUT.md) describe the present controls;
+the evidence in this table applies to the historical candidate.
 
 | Area | Candidate status | Scope |
 |---|---|---|
@@ -765,10 +782,11 @@ above remains historical.
 | Native UI and physical DPI | Unverified for this candidate until owned UI check | Owned private-profile UI check; headless DPI simulations do not qualify physical monitor transitions or accessibility |
 | Hosted CI and installer lifecycle | Unverified for exact candidate until hosted run | Exact-head full matrix; no installer runs on the developer host |
 
-## Current 0.14.0 Settings Polish
+## Historical 0.14.0 Settings Polish
 
-The [Settings polish contract](SETTINGS-POLISH-0.14.0.md) scopes the matching
+The [Settings polish contract](SETTINGS-POLISH-0.14.0.md) records that candidate's
 header, navigation and content surfaces without changing preference semantics.
+The table is historical and does not verify the revised UI.
 
 | Area | Status | Scope |
 |---|---|---|

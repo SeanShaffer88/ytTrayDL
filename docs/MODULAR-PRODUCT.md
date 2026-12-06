@@ -1,15 +1,16 @@
 # Modular product direction
 
-This document records the intended direction and current implementation.
-The Downloads, video converter, lyrics/tags and player windows have optional direct-launch
-desktop shortcuts; Windows runtime behavior still needs verification. The
-converter supports sequential batches, video and audio profiles, trim and
-basic transforms. Lyrics/tags supports local editing, opt-in online lyrics search,
-and artwork extraction or replacement in supported formats. The local player
-uses a separately installed ffplay and a queue that can optionally be saved
-in app data; Windows behavior and actual playback still require validation.
-ytTrayDL remains a Windows-first tray application; the existing downloader and
-its settings continue to work while new capabilities are added incrementally.
+This document records the existing module boundaries and their verification
+limits. Downloads is central; the local video converter, lyrics/tags and Player
+are optional extras in the main window's **Local tools…** menu. The tray and
+direct-launch intents remain available. The current release installer does not
+create separate module desktop shortcuts. Windows runtime behavior still needs
+verification.
+
+The converter supports local video/audio and batches. Lyrics/tags supports
+local editing, opt-in online lyrics search and artwork handling. The local
+player uses separately installed ffplay; playback remains unverified on real
+Windows desktops. ytTrayDL remains a Windows 10/11 64-bit-only tray application.
 
 ## Product surfaces
 
@@ -22,12 +23,11 @@ its settings continue to work while new capabilities are added incrementally.
   playback controls and queue. Online playback and account integration need
   their own service, privacy and dependency review.
 
-Each implemented module must be reachable from the main panel, the tray menu
-and its own Windows desktop shortcut. A shortcut must open the requested module
-whether ytTrayDL is already running or not. Creating desktop shortcuts should
-respect the user's installer choices; portable use must not silently create
-shortcuts. Do not expose shortcuts or enabled menu entries for modules that do
-not yet work.
+Each implemented module remains reachable from the main panel, the tray menu
+and its direct-launch argument. A manually created shortcut can use that
+argument; it should open the requested module whether ytTrayDL is already
+running or not. Interactive forwarding and focus remain unverified. Portable
+use must not silently create shortcuts.
 
 ## Architecture and integration
 
@@ -72,9 +72,10 @@ claiming runtime verification. Follow the full repository gate in `AGENTS.md`.
   each has panel, tray and direct-launch entry points. Module operations have
   separate state and use owned background workers. Repeated open requests ask
   the existing module viewport for focus rather than creating another window.
-- **Hosted checks:** installer shortcut metadata and native two-process module
-  intent delivery are covered in Windows CI; headless egui tests cover focus
-  command routing. These checks do not establish actual foreground activation.
+- **Partially verified:** historical hosted Inno installer checks cover shortcut
+  metadata; native two-process module intent delivery and headless focus-command
+  tests have separate coverage. These do not qualify current release installer
+  shortcuts or establish actual foreground activation.
 - **Still unverified:** interactive cold and repeated shortcut launches, tray
   and module window lifecycle, concurrent real jobs, ffplay playback, accessibility
   and keyboard navigation, and physical mixed-DPI behavior on Windows 10/11.

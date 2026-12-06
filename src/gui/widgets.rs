@@ -342,13 +342,21 @@ pub fn chip(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
 /// off) with a white knob. Replaces checkboxes where the
 /// mockups show switches; the response's `changed()` works
 /// like the stock checkbox's.
-pub fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+pub fn switch(ui: &mut egui::Ui, on: &mut bool, accessible_name: &str) -> egui::Response {
     let size = egui::vec2(36.0, 20.0);
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     if response.clicked() {
         *on = !*on;
         response.mark_changed();
     }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::WidgetType::Checkbox,
+            ui.is_enabled(),
+            *on,
+            accessible_name,
+        )
+    });
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let mut track = if *on {

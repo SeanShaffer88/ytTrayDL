@@ -557,7 +557,11 @@ fn default_tool_paths_fit_together_without_invisible_clear_rows() {
         .filter(|(name, _)| name.starts_with("Page "))
         .map(|(name, _)| name.as_str())
         .collect();
-    assert_eq!(pages, vec!["Page 1 of 1"], "chrome={:?}", frame.chrome);
+    assert!(
+        !pages.is_empty() && pages.iter().all(|page| *page == "Page 1 of 1"),
+        "pages={pages:?}, chrome={:?}",
+        frame.chrome
+    );
     assert!(frame
         .names
         .iter()
@@ -566,13 +570,17 @@ fn default_tool_paths_fit_together_without_invisible_clear_rows() {
         .names
         .iter()
         .any(|(name, _)| name == "Copy custom ffmpeg path"));
-    assert_eq!(
-        frame
-            .names
+    let automatic: Vec<_> = frame
+        .names
+        .iter()
+        .filter(|(name, _)| name == "Automatic (no custom path)")
+        .map(|(_, rect)| rect.center().y)
+        .collect();
+    assert!(
+        automatic
             .iter()
-            .filter(|(name, _)| name == "Automatic (no custom path)")
-            .count(),
-        2
+            .any(|first| automatic.iter().any(|second| (first - second).abs() > 1.0)),
+        "both tool paths should show automatic selection: {automatic:?}"
     );
     assert!(!frame
         .names

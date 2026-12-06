@@ -15,7 +15,8 @@ the queue. You can also ask it to watch for links you copy.
 
 The main window puts link entry, download defaults and the queue within reach.
 These user-provided captures show v0.15.3; personal paths are redacted and
-unreleased UI fixes are not pictured.
+unreleased UI fixes are not pictured. The portable ZIP omits the image files;
+[view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
 
 ![ytTrayDL main window with a link editor and download controls](docs/screenshots/v0.15.3-main.png)
 
@@ -100,7 +101,8 @@ Settings opens with everyday **General**, **Downloads** and **Tools** controls.
 Select **Advanced** for site rules, filenames, limits, automation, data management
 and the other power-user options; **Everyday** returns to the shorter view. Hidden
 settings and rules still apply, and switching views does not reset them. Use
-**Jump to** at the standard size or Previous/Next to reach controls without scrolling.
+**Jump to** where shown, the Rules choices or Previous/Next to reach controls
+without scrolling.
 
 ## Work With Local Media
 

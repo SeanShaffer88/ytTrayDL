@@ -1,9 +1,9 @@
 # Screenshot capture list
 
-Use real captures from a Windows run, not rendered or generated substitutes.
-Remove personal links and paths before publishing. Record the app version and
-keep older captures labeled as historical rather than treating them as evidence
-for a newer build.
+Use real captures from Sean's Windows machine, not rendered or generated
+substitutes. Remove personal links and paths before publishing. Record the app
+version and keep older captures labeled as historical rather than treating them
+as evidence for a newer build.
 
 ## User-provided v0.15.3 captures
 

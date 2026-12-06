@@ -51,6 +51,14 @@ pub(super) const SECTIONS: [&[&str]; 4] = [
 ];
 
 // Presentation state only: never serialize a mode or modify hidden preferences.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum SettingsJump {
+    #[default]
+    None,
+    ModeChange,
+    ToolSetup,
+}
+
 fn advanced_mode(ctx: &egui::Context) -> bool {
     ctx.data(|data| {
         data.get_temp::<bool>(egui::Id::new("yttraydl-settings-advanced"))
@@ -1267,8 +1275,14 @@ pub(super) fn select_tool(
         .iter()
         .position(|(index, _)| *index == section)
         .unwrap_or(0);
-    // An old focused row must not pull the user back to another page.
-    ctx.data_mut(|data| data.insert_temp(egui::Id::new("yttraydl-settings-jump"), true));
+    // The Settings viewport will move focus away from any previously focused
+    // row, so it cannot pull this explicit navigation back to the old page.
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::new("yttraydl-settings-jump"),
+            SettingsJump::ToolSetup,
+        )
+    });
 }
 
 fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
@@ -1395,6 +1409,10 @@ pub(super) fn render(
     ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
     let mut close = false;
     let mut advanced = advanced_mode(ui.ctx());
+    let mut jump = ui.ctx().data_mut(|data| {
+        data.remove_temp::<SettingsJump>(egui::Id::new("yttraydl-settings-jump"))
+            .unwrap_or_default()
+    });
     if !advanced && *tab == 2 {
         *tab = 0;
     }
@@ -1448,7 +1466,7 @@ pub(super) fn render(
                 ui.horizontal(|ui| {
                     for &(index, label) in visible_tabs {
                         let selected = *tab == index;
-                        if ui
+                        let response = ui
                             .add_sized(
                                 [share, ui.spacing().interact_size.y],
                                 egui::Button::new(egui::RichText::new(label).color(if selected {
@@ -1459,9 +1477,13 @@ pub(super) fn render(
                                 .selected(selected)
                                 .truncate(),
                             )
-                            .on_hover_text(label)
-                            .clicked()
-                        {
+                            .on_hover_text(label);
+                        // Focus a harmless navigation control, not Install: the
+                        // user must explicitly choose whether to download tools.
+                        if jump == SettingsJump::ToolSetup && index == 3 {
+                            response.request_focus();
+                        }
+                        if response.clicked() {
                             *tab = index;
                         }
                     }
@@ -1485,9 +1507,7 @@ pub(super) fn render(
                         if !advanced && *tab == 2 {
                             *tab = 0;
                         }
-                        ui.ctx().data_mut(|data| {
-                            data.insert_temp(egui::Id::new("yttraydl-settings-jump"), true)
-                        });
+                        jump = SettingsJump::ModeChange;
                     }
                 });
             });
@@ -1582,11 +1602,7 @@ pub(super) fn render(
     let body_height = (body_outer - margin.y).max(1.0);
     let body_width = (ui.available_width() - margin.x).max(1.0);
     let focus_cache = ui.id().with(("settings-focus-rows", *tab));
-    let explicit_jump = ui.ctx().data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new("yttraydl-settings-jump"))
-            .unwrap_or(false)
-    });
-    if !explicit_jump && old_section == sections[*tab] {
+    if jump == SettingsJump::None && old_section == sections[*tab] {
         if let Some(focused) = ui
             .memory(|memory| memory.focused())
             .and_then(|id| ui.ctx().read_response(id))

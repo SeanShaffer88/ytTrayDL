@@ -4,12 +4,46 @@ Download videos and audio on Windows without typing commands. Paste links into
 one box, choose your download defaults, and keep working while ytTrayDL handles
 the queue. You can also ask it to watch for links you copy.
 
+**On this page:** [Start here](#start-here) · [Screenshots](#app-preview) · [Guide](#help-and-reference)
+
+## Start here
+
 **Free and open source. For Windows 10 and 11, 64-bit.**
 
 [Download the latest release](https://github.com/SeanShaffer88/ytTrayDL/releases/latest)
 · [Read the user guide](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/USER-GUIDE.md)
 · [Report a problem](https://github.com/SeanShaffer88/ytTrayDL/issues)
 · [What ytTrayDL does and does not cover](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/PARITY.md)
+
+## App preview
+
+![ytTrayDL main window with a download queue](docs/screenshots/v0.15.3-main.png)
+
+Captured in 0.15.3.
+
+<details>
+<summary>More screenshots</summary>
+
+![ytTrayDL: panel](docs/screenshots/panel.png)
+
+![ytTrayDL: popup](docs/screenshots/popup.png)
+
+![ytTrayDL: settings advanced ffmpeg](docs/screenshots/v0.15.3-settings-advanced-ffmpeg.png)
+
+![ytTrayDL: settings advanced ytdlp](docs/screenshots/v0.15.3-settings-advanced-ytdlp.png)
+
+![ytTrayDL: settings downloads](docs/screenshots/v0.15.3-settings-downloads.png)
+
+![ytTrayDL: settings general](docs/screenshots/v0.15.3-settings-general.png)
+
+![ytTrayDL: settings tools](docs/screenshots/v0.15.3-settings-tools.png)
+
+</details>
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
 
 ## Screenshots
 
@@ -155,3 +189,5 @@ Report security issues through the
 ytTrayDL uses the [MIT license](https://github.com/SeanShaffer88/ytTrayDL/blob/main/LICENSE).
 yt-dlp, ffmpeg and other components have their own licenses. Downloads include
 third-party notices; managed media-tool downloads retain their license details.
+
+</details>

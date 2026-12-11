@@ -85,7 +85,7 @@ function Wait-Gone([string]$Path, [int]$Seconds = 30) {
 $passed = $false
 try {
     Assert (!(Test-Path $install) -and !(Test-Path $data) -and !(Test-Path $key)) 'fresh runner has no existing application state'
-    Assert ((Find-Shortcuts).Count -eq 0) 'no ytTrayDL Start menu shortcut before test'
+    Assert (@(Find-Shortcuts).Count -eq 0) 'no ytTrayDL Start menu shortcut before test'
 
     # Baseline: the newest published stable release strictly older than the
     # candidate, verified against its published checksum.
@@ -176,7 +176,7 @@ try {
     Assert (Wait-Gone $exe) 'uninstall removed the application executable'
     Assert (!(Test-Path -LiteralPath (Join-Path $install 'yttraydl-cli.exe'))) 'uninstall removed the console companion'
     Assert (!(Test-Path -LiteralPath $key)) 'uninstall removed the application registration'
-    Assert ((Find-Shortcuts).Count -eq 0) 'uninstall removed ytTrayDL Start menu shortcuts'
+    Assert (@(Find-Shortcuts).Count -eq 0) 'uninstall removed ytTrayDL Start menu shortcuts'
     Check-Data $hashes
     Assert ((Get-FileHash -LiteralPath $outside).Hash -eq $outsideHash) 'uninstall preserved user file outside the install folder'
     Observe 'insideFileSurvivedUninstall' (Test-Path -LiteralPath $inside)

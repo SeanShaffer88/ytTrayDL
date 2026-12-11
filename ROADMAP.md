@@ -64,13 +64,13 @@ tests and hosted jobs do not close these items.
   [installer checklist](docs/INSTALLER-VERIFICATION.md) remain open, and the
   older hosted evidence does not qualify it.
 - [ ] Restore meaningful previous-stable hosted coverage for the current release
-  installer while retaining the legacy Inno coverage. The retained gate failed
-  before installing its v0.15.1 baseline in
-  [47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270);
-  its candidate and baseline assumptions differ from release packaging, as
-  detailed in the installer checklist. No current-installer upgrade is verified.
+  installer while retaining the legacy Inno coverage. The
+  `windows-installer-previous-stable` job now upgrades from the newest published
+  CrimsonInstall release to a candidate packed like `release.yml`; tick this
+  after it passes in hosted CI on `main`. See the
+  [installer checklist](docs/INSTALLER-VERIFICATION.md#previous-stable-upgrade-with-the-release-installer).
 - [ ] Address and test the current uninstaller's in-directory data-safety risk.
-  Source review of the pinned CrimsonInstall v0.7.1 indicates that uninstall
+  Source review of CrimsonInstall v0.7.1 and the newly pinned v0.15.0 indicates that uninstall
   removes the installation directory's contents, including unrelated files.
   Keep user files outside that directory; actual released-binary behavior is
   unverified. See the [warning](docs/INSTALLER-VERIFICATION.md#uninstall-data-safety).

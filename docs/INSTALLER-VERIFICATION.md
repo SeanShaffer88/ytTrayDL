@@ -34,10 +34,12 @@ unverified.
 ## Uninstall data safety
 
 **Source-reviewed risk; released-binary and interactive behavior unverified.**
-The [v0.15.2 release workflow](https://github.com/SeanShaffer88/ytTrayDL/blob/v0.15.2/.github/workflows/release.yml#L64-L77)
-pins CrimsonInstall v0.7.1. The
+Releases up to v0.15.4 pinned CrimsonInstall v0.7.1; the pin is now v0.15.0
+(`tools/Get-CrimsonInstallStub.ps1`). Both the
 [v0.7.1 uninstaller source](https://github.com/SeanShaffer88/CrimsonInstall/blob/37181d9665a143a54c0f52ee88a169f9e7296f57/src/install.rs#L535-L549)
-iterates over the chosen installation directory and removes its contents,
+and the
+[v0.15.0 uninstaller source](https://github.com/SeanShaffer88/CrimsonInstall/blob/df4f87e35c3c84a8da46413e2da9e5e63caf77ff/src/install.rs#L870-L883)
+iterate over the chosen installation directory and remove its contents,
 including subdirectories, without limiting removal to installer-owned files.
 Personal files or downloads placed there may therefore be deleted on uninstall.
 Keep them outside that directory, and move or back them up before uninstalling.
@@ -60,18 +62,32 @@ passed these scenarios for commit `e588cb5`. These silent tests cannot establish
 interactive wizard or physical desktop behaviour, or qualify the current release
 installer. Historical baseline jobs remain separate regression tests.
 
-### Current hosted gate limitation
+### Previous-stable upgrade with the release installer
 
-The retained `previous-stable` job failed in hosted
+The Inno matrix's `previous-stable` scenario failed in hosted
 [47611136270](https://github.com/SeanShaffer88/ytTrayDL/actions/runs/47611136270)
-for commit `b5d9137`, before it installed a baseline. It selected v0.15.1 but
-expected an Inno-named installer; the published v0.15.1 Setup was built with
-CrimsonInstall v0.6.0. The job also builds an Inno candidate and assumes Inno
-command-line options, registration, shortcuts and uninstall semantics. Changing
-only the asset name would not test a valid upgrade. The gate remains enabled;
-reconciling it with the current release installer and qualifying that upgrade
-are still open work. The other hosted installer jobs in that run exercised Inno,
-not the release installer.
+because published releases since v0.15.1 are CrimsonInstall packages, while the
+job built an Inno candidate and used Inno options, registration and uninstall
+semantics. It is replaced by the `windows-installer-previous-stable` job
+(`tools/Invoke-CrimsonUpgradeLifecycle.ps1`), which on a disposable hosted runner:
+
+- installs the newest published stable Setup older than the candidate, after
+  checking its published checksum (`--install --silent --scope user`);
+- packs the candidate with `packaging/build-setup.ps1` and the same pinned,
+  checksum-verified CrimsonInstall stub as `release.yml`;
+- upgrades in place and checks the registered version, the installed
+  executables and dependency notices against the candidate, that portable mode
+  is off, that settings, history and the other app-data files are unchanged
+  (through the actual library loaders), and that `--verify` passes;
+- uninstalls with the registered `QuietUninstallString` and checks that the
+  program files, registration and Start menu shortcuts are gone while app data
+  and a user file outside the install folder are kept.
+
+A synthetic user file inside the install folder is **recorded, not asserted**,
+after upgrade and after uninstall (see [Uninstall data safety](#uninstall-data-safety));
+the job's `installer-previous-stable-evidence` artifact holds the result. The
+silent run does not exercise the setup window. The other hosted installer jobs
+still build and test the superseded Inno package.
 
 The GitHub release API and published checksum are from the same repository and
 do not provide independent authentication of the old installer.

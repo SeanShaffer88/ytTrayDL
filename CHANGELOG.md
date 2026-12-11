@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Setup is now built with a newer version of the installer builder (CrimsonInstall
+  0.15.0). If an upgrade fails or you press Cancel, Setup now puts your previous
+  version back instead of leaving it broken. Uninstalling still removes
+  everything inside the installation folder, so keep your downloads elsewhere.
+  Not yet tried by hand on Windows.
+- Behind the scenes: automatic testing now upgrades from the last published
+  release to the new Setup and then uninstalls, using the same installer the
+  release uses.
+
 - Behind the scenes: update the JSON library to a version that fixes two
   reported security issues, and replace four withdrawn library versions.
 

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Behind the scenes: update the JSON library to a version that fixes two
+  reported security issues, and replace four withdrawn library versions.
+
 ## [0.15.4] - 2026-12-06
 
 - Clarify empty custom tool paths and disable their Copy buttons, so they cannot

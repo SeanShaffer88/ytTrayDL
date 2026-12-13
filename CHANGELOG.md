@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Setup is now built with CrimsonInstall 0.16.1.
+- Setup is now built with CrimsonInstall 0.17.0.
 
 - Setup is now built with a newer version of the installer builder (CrimsonInstall
   0.15.0). If an upgrade fails or you press Cancel, Setup now puts your previous

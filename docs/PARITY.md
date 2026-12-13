@@ -24,6 +24,12 @@ playlist picking in the popup (the library and CLI support
 `--playlist-items` selections; the popup offers whole-playlist
 vs. single-item only).
 
+## Upstream limits — inherited from yt-dlp
+
+- Site breakage, YouTube changes and format or extractor problems come from upstream yt-dlp and the site. ytTrayDL cannot fix them. Update yt-dlp (Settings - Tools) when a site changes.
+- A format a site stops offering cannot be downloaded. A format yt-dlp cannot read cannot be offered in the GUI.
+- The trust model for tool downloads is in `docs/SECURITY.md`.
+
 ## GUI vs. CLI (`yttraydl-cli.exe`)
 
 The CLI covers downloading (inspect / plan / download), local

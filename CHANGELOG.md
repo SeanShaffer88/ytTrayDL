@@ -1,7 +1,17 @@
 # Changelog
 
-## [Unreleased]
+## [0.16.0] - 2026-12-13
 
+- Redesign the full interface for a calmer, more premium feel.
+- Use a deeper, softer red accent. Primary buttons and selected chips now use a soft red fill with a thin accent line and cream text.
+- Make the header band quieter. Reduce the red tint and use a thinner edge line.
+- Put the paste area in a recessed well with a soft border.
+- Group defaults, toggles and status in one quiet card on the main window.
+- Use pill tabs on a quiet card in Settings. Make the section selector label smaller and lighter.
+- Make Previous and Next controls in Settings thin text buttons.
+- Show the site domain in each History line, before the time and quality.
+- Tighten the type scale. Use wider, more consistent spacing and softer shadows.
+- Keep all features, layout structure, keyboard shortcuts and contrast rules.
 - Setup is now built with CrimsonInstall 0.17.0.
 
 - Setup is now built with a newer version of the installer builder (CrimsonInstall

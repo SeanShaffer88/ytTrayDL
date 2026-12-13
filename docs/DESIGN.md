@@ -499,6 +499,12 @@ shipped). The system:
 
 ## Verification matrix
 
+0.16.0 calm redesign: **Unverified** interactively on Windows. Automated GUI
+tests check the shared palette, contrast pairs, layout fit and control order.
+The soft accent fills, quieter header band, recessed paste well, group card,
+pill tabs and thin text buttons are not yet seen on a real Windows machine.
+
+
 Historical Inno module shortcut and saved-player-data installer lifecycle:
 **Partially verified** for those candidates only. Hosted Windows CI executed
 clean and published-baseline upgrade/uninstall scenarios with requested module

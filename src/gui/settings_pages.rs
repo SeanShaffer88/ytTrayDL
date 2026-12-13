@@ -200,8 +200,15 @@ fn remaining_after_button(ui: &egui::Ui, label: &str) -> f32 {
 }
 
 fn navigation_button(ui: &mut egui::Ui, enabled: bool, label: &str, name: &str) -> egui::Response {
+    // Thin text button (0.16.0): no filled box; the label and
+    // the hover underline from the theme carry the affordance.
     let response = ui
-        .push_id(name, |ui| ui.add_enabled(enabled, egui::Button::new(label)))
+        .push_id(name, |ui| {
+            ui.add_enabled(
+                enabled,
+                egui::Button::new(egui::RichText::new(label).color(TEXT_DIM)).frame(false),
+            )
+        })
         .inner;
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, name));
     response.on_hover_text(name)
@@ -382,9 +389,9 @@ fn choice<T: Copy + PartialEq>(
                 let selected = *value == option;
                 let response = ui.add(
                     egui::Button::new(egui::RichText::new(text).color(if selected {
-                        TEXT_INVERSE
-                    } else {
                         TEXT
+                    } else {
+                        TEXT_DIM
                     }))
                     .selected(selected),
                 );
@@ -1466,7 +1473,7 @@ pub(super) fn render(
         let _ = header;
     }
     let tabs = egui::Frame::NONE
-        .fill(WELL)
+        .fill(CARD)
         .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
         .corner_radius(RADIUS)
         .inner_margin(3)
@@ -1490,9 +1497,9 @@ pub(super) fn render(
                             .add_sized(
                                 [share, ui.spacing().interact_size.y],
                                 egui::Button::new(egui::RichText::new(label).color(if selected {
-                                    TEXT_INVERSE
-                                } else {
                                     TEXT
+                                } else {
+                                    TEXT_DIM
                                 }))
                                 .selected(selected)
                                 .truncate(),
@@ -1564,7 +1571,7 @@ pub(super) fn render(
                         rules_navigation(ui, &mut sections[*tab]);
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label("Jump to");
+                            ui.label(egui::RichText::new("Jump to").small().color(TEXT_FAINT));
                             let options: Vec<_> = available_sections
                                 .iter()
                                 .map(|&index| (index, labels[index]))

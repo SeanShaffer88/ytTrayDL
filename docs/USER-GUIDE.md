@@ -284,9 +284,9 @@ that summary does not establish physical hardware or interactive GUI behaviour:
   install folder:** the uninstaller may remove everything inside it. Move or
   back up any such files before uninstalling; see the
   [data-safety warning](INSTALLER-VERIFICATION.md#uninstall-data-safety).
-- **Portable zip** — `ytTrayDL-vX.Y.Z-windows-x64.zip`: extract the entire ZIP
-  into a writable folder and run `yttraydl.exe`. Its `portable.txt` marker keeps
-  app data under `ytTrayDL-data` beside the executable.
+- **Portable** — `ytTrayDLPortable_X.Y.Z.paf.exe`: run it and choose a
+  writable folder. Run `ytTrayDLPortable.exe` in that folder to start the
+  app. The launcher keeps app data in the package `Data` folder.
 
 Then:
 

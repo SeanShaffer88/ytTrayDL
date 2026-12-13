@@ -573,11 +573,26 @@ pub fn portable_data_dir() -> Option<PathBuf> {
         .clone()
 }
 
+/// Data dir named by the `YTTRAYDL_DATA_DIR` environment variable.
+/// The PortableApps.com launcher sets this to the package `Data`
+/// folder, so a `.paf.exe` install keeps all data in `Data` and
+/// leaves nothing in the profile. An empty value does not count.
+pub fn env_data_dir() -> Option<PathBuf> {
+    env_data_dir_from(std::env::var_os("YTTRAYDL_DATA_DIR"))
+}
+
+fn env_data_dir_from(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    value.filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
 /// `%APPDATA%\ytTrayDL` on Windows, `~/.config/yttraydl`
 /// elsewhere — or the portable data dir in portable mode. Every
 /// stored file resolves through here, so portable mode is this
 /// one decision.
 pub fn config_dir() -> PathBuf {
+    if let Some(dir) = env_data_dir() {
+        return dir;
+    }
     if let Some(dir) = portable_data_dir() {
         return dir;
     }
@@ -778,6 +793,18 @@ mod path_inside_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn env_data_dir_reads_the_value() {
+        // Test the pure reader only. No test sets the process
+        // variable, so no other test can see a changed config dir.
+        assert_eq!(
+            env_data_dir_from(Some("paf-data".into())),
+            Some(PathBuf::from("paf-data"))
+        );
+        assert_eq!(env_data_dir_from(Some("".into())), None);
+        assert_eq!(env_data_dir_from(None), None);
+    }
 
     #[test]
     fn defaults_are_sane() {

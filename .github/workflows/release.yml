@@ -89,25 +89,16 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or -not $cliVersion.ok -or $cliVersion.result.version -ne $version) { throw 'Unexpected console companion version' }
             Copy-Item $exe, $cli, README.md, LICENSE, THIRD-PARTY-NOTICES.txt -Destination portable
             [IO.File]::WriteAllText((Join-Path (Resolve-Path portable).Path 'portable.txt'), '')
-            $zip = "release/ytTrayDL-v$version-windows-x64.zip"
-            Compress-Archive -Path portable/* -DestinationPath $zip
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
-            try {
-              $expected = @('LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', 'portable.txt', 'yttraydl-cli.exe', 'yttraydl.exe') | Sort-Object
-              $actual = @($archive.Entries | ForEach-Object { $_.FullName }) | Sort-Object
-              if (Compare-Object $expected $actual) { throw "Unexpected portable inventory: $actual" }
-              foreach ($binary in @($exe, $cli)) {
-                $item = $archive.GetEntry((Split-Path -Leaf $binary))
-                $sha = [Security.Cryptography.SHA256]::Create()
-                $stream = $item.Open()
-                try { $insideHash = [Convert]::ToHexString($sha.ComputeHash($stream)) } finally { $stream.Dispose(); $sha.Dispose() }
-                if ($insideHash -ne (Get-FileHash $binary -Algorithm SHA256).Hash) { throw 'Portable executable hash mismatch' }
-              }
-            } finally { $archive.Dispose() }
+            $payloadFiles = @(Get-ChildItem portable -File | ForEach-Object { $_.Name }) | Sort-Object
+            $expectedPayload = @('LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', 'portable.txt', 'yttraydl-cli.exe', 'yttraydl.exe') | Sort-Object
+            if (Compare-Object $expectedPayload $payloadFiles) { throw "Unexpected payload inventory: $payloadFiles" }
             ./packaging/build-setup.ps1 -PayloadDir portable -Version $version -StubPath $env:CRIMSON_STUB -OutputDir release
             $setup = "release/ytTrayDL-v$version-x64-Setup.exe"
             if (-not (Test-Path $setup)) { throw 'Expected installer is missing' }
+            ./packaging/build-paf.ps1 -PayloadDir portable -Version $version -OutputDir release
+            if ($LASTEXITCODE -ne 0) { throw 'PortableApps.com package build failed' }
+            $paf = "release/ytTrayDLPortable_$version.paf.exe"
+            if (-not (Test-Path $paf)) { throw 'Expected PortableApps.com package is missing' }
             $setupVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $setup).Path).FileVersion.Trim()
             if ($setupVersion -notmatch "^$([regex]::Escape($version))(?:\.0)?$") { throw "Unexpected installer version: $setupVersion" }
             Copy-Item media-evidence.json "release/ytTrayDL-v$version-real-media-evidence.json"
@@ -136,10 +127,24 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
           $assets = @(Get-ChildItem -LiteralPath release -File | ForEach-Object { $_.FullName })
-          gh release create $env:GITHUB_REF_NAME --verify-tag --draft --title "ytTrayDL v$version" --notes-file "docs/RELEASE-$version.md" @assets
-          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
+          # A release for this tag can already exist: the tag is made
+          # by publishing a release in the web UI, and that release is
+          # live and empty when this run starts. Run #44 for v0.16.1
+          # failed here because `gh release create` refuses a tag
+          # that already has a release. Upload to the existing
+          # release instead; create the draft only when none exists.
+          gh release view $env:GITHUB_REF_NAME --json apiUrl 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Asset upload to the existing release failed' }
+            gh release edit $env:GITHUB_REF_NAME --title "ytTrayDL v$version" --notes-file "docs/RELEASE-$version.md" --draft=false
+            if ($LASTEXITCODE -ne 0) { throw 'Existing release update failed' }
+          } else {
+            gh release create $env:GITHUB_REF_NAME --verify-tag --draft --title "ytTrayDL v$version" --notes-file "docs/RELEASE-$version.md" @assets
+            if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
+          }
           $releaseUrl = gh release view $env:GITHUB_REF_NAME --json apiUrl --jq .apiUrl
-          if ($LASTEXITCODE -ne 0 -or -not $releaseUrl) { throw 'Draft release lookup failed' }
+          if ($LASTEXITCODE -ne 0 -or -not $releaseUrl) { throw 'Release lookup failed' }
           $published = gh api "$releaseUrl" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $published.assets.Count -ne $assets.Count) { throw 'Release asset listing failed' }
           foreach ($asset in $assets) {

@@ -520,7 +520,33 @@ pub fn default_download_folder() -> PathBuf {
         }
         return home.join("ytTrayDL");
     }
-    PathBuf::from("ytTrayDL Downloads")
+    // Last resort (no home folder found): the system temp
+    // folder. Never a path relative to the working folder,
+    // which can be the install folder — the uninstaller
+    // removes the install folder and its contents.
+    std::env::temp_dir().join("ytTrayDL Downloads")
+}
+
+/// True when `child` is `parent` itself or sits under it.
+/// The comparison uses path components, so a sibling whose
+/// name only shares a text prefix does not match. Used to
+/// warn when the download folder sits inside the install
+/// folder: the uninstaller removes that folder, so downloads
+/// must live outside it.
+pub fn is_path_inside(child: &std::path::Path, parent: &std::path::Path) -> bool {
+    let fold = |c: std::path::Component<'_>| -> String {
+        let s = c.as_os_str().to_string_lossy().into_owned();
+        if cfg!(windows) {
+            s.to_lowercase()
+        } else {
+            s
+        }
+    };
+    let child_parts: Vec<String> = child.components().map(fold).collect();
+    let parent_parts: Vec<String> = parent.components().map(fold).collect();
+    !parent_parts.is_empty()
+        && child_parts.len() >= parent_parts.len()
+        && child_parts[..parent_parts.len()] == parent_parts[..]
 }
 
 pub fn home_dir() -> Option<PathBuf> {
@@ -731,6 +757,24 @@ fn is_normalized_domain(rule: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.')
 }
 
+#[cfg(test)]
+mod path_inside_tests {
+    use super::is_path_inside;
+    use std::path::Path;
+
+    #[test]
+    fn path_inside_matches_self_and_children_only() {
+        let base = Path::new("C:/Apps/ytTrayDL");
+        assert!(is_path_inside(Path::new("C:/Apps/ytTrayDL"), base));
+        assert!(is_path_inside(
+            Path::new("C:/Apps/ytTrayDL/Downloads"),
+            base
+        ));
+        assert!(!is_path_inside(Path::new("C:/Apps/ytTrayDL2"), base));
+        assert!(!is_path_inside(Path::new("C:/Videos/ytTrayDL"), base));
+        assert!(!is_path_inside(Path::new("C:/Apps"), base));
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

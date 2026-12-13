@@ -499,6 +499,12 @@ shipped). The system:
 
 ## Verification matrix
 
+0.16.1 safety labels: **Unverified** interactively on Windows. Automated
+tests cover the install-folder path check, the queue limit text and the
+full gate. The Settings warning, the ffplay message and the About note
+are not yet seen on a real Windows machine. Hardware encoding stays
+**Unverified** on real GPUs.
+
 0.16.0 calm redesign: **Unverified** interactively on Windows. Automated GUI
 tests check the shared palette, contrast pairs, layout fit and control order.
 The soft accent fills, quieter header band, recessed paste well, group card,

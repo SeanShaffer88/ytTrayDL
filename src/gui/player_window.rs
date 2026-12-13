@@ -132,7 +132,7 @@ impl App {
             };
             let result = player::locate_ffplay(explicit, ffmpeg.as_deref())
                 .ok_or_else(|| {
-                    "Playback not started: ffplay not found. Check the explicit path in Media & playback options, or install ffplay next to ffmpeg or on PATH"
+                    "Playback not started: ffplay not found. ffplay ships with full FFmpeg builds; the managed ffmpeg download does not include it. Install a full FFmpeg build, put ffplay next to ffmpeg or on PATH, or set its path in Media & playback options."
                         .to_string()
                 })
                 .and_then(|bin| player::build_playback(&bin, &input, volume))

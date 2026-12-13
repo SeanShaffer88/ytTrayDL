@@ -367,7 +367,10 @@ fn main_controls(
                         "{count} unique links · {} duplicates ignored",
                         batch.duplicate_count
                     ),
-                    Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults".into(),
+                    Ok(_) if count > 0 => {
+                        format!("{count} of up to 100 links · Ctrl+Enter queues your defaults")
+                    }
+                    Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults · up to 100 links at a time".into(),
                     Err(error) => error.to_string(),
                 });
             ui.add(egui::Label::new(&message).truncate())
@@ -2907,6 +2910,8 @@ impl App {
                         ui.label("ytTrayDL watches your clipboard for links yt-dlp can download. Copy a link and it either asks (with a small popup) or quietly downloads with your defaults — your choice, per domain if you like.");
                         ui.add_space(4.0);
                         ui.label("All downloading is done by yt-dlp; ytTrayDL is a friendly shell around it. No telemetry, no accounts, settings stay on this PC.");
+                        ui.add_space(4.0);
+                        ui.label("Site changes can break downloads until yt-dlp updates. ytTrayDL uses the network only for downloads, tool downloads and checks, and lyrics search if you start it. The player plays local files only, with a separate ffplay install.");
                         ui.add_space(4.0);
                         ui.label(egui::RichText::new("Tray icon hidden? Launch ytTrayDL again, or press Ctrl+Alt+G, and it comes back with Settings open.").color(TEXT_DIM));
                     });

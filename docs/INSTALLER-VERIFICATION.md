@@ -43,6 +43,16 @@ iterate over the chosen installation directory and remove its contents,
 including subdirectories, without limiting removal to installer-owned files.
 Personal files or downloads placed there may therefore be deleted on uninstall.
 Keep them outside that directory, and move or back them up before uninstalling.
+
+App-owned files in the install folder are only the program files Setup put
+there: `yttraydl.exe`, `yttraydl-cli.exe`, `LICENSE`, `README.md` and
+`THIRD-PARTY-NOTICES.txt`. Every other file in that folder is user data at
+risk on uninstall, because the current uninstaller does not separate the two
+groups. Mitigations in the app: the default download folder sits outside the
+install folder (under your Videos or Downloads folder), app data sits in
+`%APPDATA%\ytTrayDL`, and since 0.16.1 Settings warns when the chosen
+download folder is inside the install folder. A fix inside the uninstaller
+itself belongs to CrimsonInstall and is not claimed here.
 The normal app-data directory is separate, but do not choose it as the installation
 directory. This source review does not substitute for testing the released binary.
 

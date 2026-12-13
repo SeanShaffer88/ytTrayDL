@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.1] - 2026-12-13
+
+- Warn in Settings when the download folder sits inside the app folder. The uninstaller removes the app folder and all files in it.
+- Keep the default download folder outside the app folder in all cases. The last-resort fallback now uses the system temp folder, not a folder next to the program.
+- Show the 100-link queue limit in the main window, before you queue.
+- Make the ffplay missing message clearer. It states that ffplay ships with full FFmpeg builds and that the managed ffmpeg download does not include it.
+- Add an About note on site changes, network use and the local-only player.
+- Add `docs/SECURITY.md`. It states the tool trust model in plain words: ffmpeg uses a SHA-256 check only; yt-dlp uses a pinned OpenPGP key.
+- Add an upstream limits section to `docs/PARITY.md`. Site breakage and format problems come from yt-dlp and the site.
+- List the app-owned files in `docs/INSTALLER-VERIFICATION.md`. All other files in the app folder are user data at risk on uninstall.
+- Hardware encoding stays off by default and stays labelled experimental. It is not verified on real GPUs.
+
 ## [0.16.0] - 2026-12-13
 
 - Redesign the full interface for a calmer, more premium feel.

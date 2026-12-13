@@ -619,6 +619,19 @@ pub(super) fn render_row(
                     }
                 }
             });
+            if let Some(exe_dir) = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
+            {
+                if yttraydl::settings::is_path_inside(&s.download_folder, &exe_dir) {
+                    ui.label(
+                        egui::RichText::new(
+                            "Warning: this folder is inside the app folder. The uninstaller removes the app folder and everything in it. Pick a folder outside the app folder.",
+                        )
+                        .color(ACCENT),
+                    );
+                }
+            }
         }
         "template" => {
             changed = field(

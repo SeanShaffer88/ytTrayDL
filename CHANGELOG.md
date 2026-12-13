@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.2] - 2026-12-13
+
+- Replace the portable ZIP with a real PortableApps.com package, `ytTrayDLPortable_0.16.2.paf.exe`.
+- Build the package with the shared DevTools PAF tools. The build checks the package tree before the build and reads the built file back after it.
+- Keep all app data in the package `Data` folder. The launcher points the app at that folder. An upgrade replaces the app files and keeps `Data`.
+- Use the app icon for the installer icon and the launcher icon. The installer carries a custom left-side banner.
+- The release holds the Setup program, the PortableApps.com package, the media evidence file, and `SHA256SUMS.txt`. It holds no ZIP.
+- The Windows look and the portable package run are not yet tried by hand on Windows.
+
 ## [0.16.1] - 2026-12-13
 
 - Warn in Settings when the download folder sits inside the app folder. The uninstaller removes the app folder and all files in it.

@@ -4541,7 +4541,7 @@ dependencies = [
 
 [[package]]
 name = "yttraydl"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "eframe",
  "egui",

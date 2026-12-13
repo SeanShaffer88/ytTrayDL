@@ -30,7 +30,7 @@ def verify(root, release, version, commit):
     require(re.fullmatch(r"\d+\.\d+\.\d+", version) is not None, "Invalid version")
     require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None, "Invalid commit")
     setup = f"ytTrayDL-v{version}-x64-Setup.exe"
-    portable = f"ytTrayDL-v{version}-windows-x64.zip"
+    portable = f"ytTrayDLPortable_{version}.paf.exe"
     evidence_name = f"ytTrayDL-v{version}-real-media-evidence.json"
     expected = {"SHA256SUMS.txt", setup, portable, evidence_name}
     require({path.name for path in root.iterdir()} == expected, "Unexpected build artifact inventory")

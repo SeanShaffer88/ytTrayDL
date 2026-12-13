@@ -49,8 +49,8 @@ Captured in 0.15.3.
 
 The main window puts link entry, download defaults and the queue within reach.
 These user-provided captures show v0.15.3; personal paths are redacted and
-the later tool-path and navigation changes are not pictured. The portable ZIP
-omits the image files; [view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
+the later tool-path and navigation changes are not pictured. The portable
+package omits the image files; [view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
 
 ![ytTrayDL main window with a link editor and download controls](docs/screenshots/v0.15.3-main.png)
 
@@ -79,8 +79,9 @@ Choose one download from the release page:
   Windows installation with a Start-menu shortcut and an uninstaller. You do not
   need administrator access. The installer is built with CrimsonInstall,
   Sean Shaffer's own setup packager.
-- **Portable:** `ytTrayDL-vX.Y.Z-windows-x64.zip`. Extract the whole ZIP to a
-  writable folder and run `yttraydl.exe`. Keep its included files together.
+- **Portable:** `ytTrayDLPortable_X.Y.Z.paf.exe`. Run it and choose a
+  folder. It installs the PortableApps.com package and makes
+  `ytTrayDLPortable.exe` there. Run that file to start the app.
 
 ytTrayDL uses **yt-dlp** to fetch media and **ffmpeg** to merge video and audio
 or convert files. The ffmpeg download includes **ffprobe**, which reads media
@@ -166,8 +167,10 @@ release uninstaller may remove everything in that folder, including downloaded
 media and other files you placed there. Keep downloads outside it. See the
 [installer verification notes](docs/INSTALLER-VERIFICATION.md#uninstall-data-safety).
 
-The portable ZIP stores app data in `ytTrayDL-data` beside the executable through
-its included `portable.txt` marker. Keep that folder if you move or back up the app.
+The PortableApps.com package stores app data in the `Data` folder inside
+the package folder. The launcher points the app at that folder. Keep the
+whole package folder if you move or back up the app. An upgrade replaces
+the app files and keeps `Data`.
 
 ## Help and Development
 

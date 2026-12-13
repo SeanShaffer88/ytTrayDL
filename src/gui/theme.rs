@@ -1,7 +1,18 @@
 //! Shared palette, icon and egui theme.
 
-pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xFB, 0x49, 0x34);
-pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(0x3B, 0x1D, 0x1B);
+/// Accent (0.16.0 calm pass): deeper and less saturated than
+/// the old bright red. It marks focus, selection and status
+/// only; it never fills a large surface.
+pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xDE, 0x5A, 0x4E);
+pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(0x2C, 0x17, 0x15);
+/// Soft accent fills (0.16.0): primary buttons and selected
+/// chips use these quiet red-tinted surfaces with a thin
+/// ACCENT_STROKE outline and cream text, not a solid accent
+/// fill. Cream text on either fill passes body contrast.
+pub const ACCENT_SOFT_TOP: egui::Color32 = egui::Color32::from_rgb(0x46, 0x28, 0x24);
+pub const ACCENT_SOFT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x36, 0x1F, 0x1D);
+/// Thin outline for soft accent surfaces (0.16.0).
+pub const ACCENT_STROKE: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x4A, 0x42);
 pub const PANEL_BG: egui::Color32 = egui::Color32::from_rgb(0x1D, 0x20, 0x21);
 pub const HAIRLINE: egui::Color32 = egui::Color32::from_rgb(0x3C, 0x38, 0x36);
 pub const TEXT_INVERSE: egui::Color32 = egui::Color32::from_rgb(0x1D, 0x20, 0x21);
@@ -14,7 +25,7 @@ pub const CARD: egui::Color32 = egui::Color32::from_rgb(0x28, 0x28, 0x28);
 /// Control fill at rest / on hover (0.5.0; the rest fill is
 /// CARD2 since 0.6.0 — controls sit one step above the cards).
 pub const CONTROL_BG: egui::Color32 = CARD2;
-pub const CONTROL_BG_HOVER: egui::Color32 = egui::Color32::from_rgb(0x3C, 0x38, 0x36);
+pub const CONTROL_BG_HOVER: egui::Color32 = egui::Color32::from_rgb(0x35, 0x32, 0x30);
 /// Raised surface (0.6.0 premium pass): one step lighter than
 /// CARD — buttons, chips, value readouts, anything that sits
 /// ON a card instead of being the card.
@@ -30,12 +41,12 @@ pub const STROKE_DARK: egui::Color32 = egui::Color32::from_rgb(0x3C, 0x38, 0x36)
 pub const TOP_HIGHLIGHT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x49, 0x45);
 /// Gradient top for the selected format chip (0.6.0); its
 /// bottom is ACCENT_DARK.
-pub const CHIP_GRAD_TOP: egui::Color32 = egui::Color32::from_rgb(0x96, 0x1E, 0x24);
+pub const CHIP_GRAD_TOP: egui::Color32 = ACCENT_SOFT_TOP;
 /// Header-band gradient ends (0.6.0): near-black at the top,
 /// a subtle deep-red tint at the bottom edge.
 pub const BAND_TOP: egui::Color32 = egui::Color32::from_rgb(0x13, 0x12, 0x14);
-pub const BAND_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x2B, 0x0F, 0x10);
-pub const BAND_EDGE: egui::Color32 = egui::Color32::from_rgb(0x40, 0x22, 0x24);
+pub const BAND_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x1E, 0x16, 0x16);
+pub const BAND_EDGE: egui::Color32 = egui::Color32::from_rgb(0x33, 0x2B, 0x2A);
 /// Status pill colours inside the header band (0.6.0).
 /// Slightly stronger outline than HAIRLINE, for interactive
 /// controls on hover so they read as touchable (0.5.0).
@@ -46,7 +57,7 @@ pub const DANGER_BG: egui::Color32 = egui::Color32::from_rgb(0x2A, 0x0E, 0x0E);
 /// Corner-radius tokens (0.5.0): cards/windows/widgets share
 /// the large radius; egui applies ONE radius per widget state,
 /// so small controls inherit it too (noted in DESIGN.md).
-pub const RADIUS: u8 = 8;
+pub const RADIUS: u8 = 9;
 /// Default inner size of the standalone Settings window
 /// (0.5.1; Settings was a slide-out drawer in 0.2.1–0.5.0).
 pub const SETTINGS_WINDOW_SIZE: [f32; 2] = [600.0, 640.0];
@@ -101,7 +112,7 @@ pub fn app_icon_data() -> egui::IconData {
 pub fn apply_theme(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
 
-    // Type scale: Heading 20 / Body 14 / Button 14 / Small 12,
+    // Type scale (0.16.0): Heading 18.5 / Body 13.5 / Button 13.5 / Small 11.5,
     // keeping each style's existing font family.
     let resized = |styles: &std::collections::BTreeMap<egui::TextStyle, egui::FontId>,
                    key: &egui::TextStyle,
@@ -116,30 +127,30 @@ pub fn apply_theme(ctx: &egui::Context) {
     style.text_styles = [
         (
             egui::TextStyle::Heading,
-            resized(old, &egui::TextStyle::Heading, 20.0),
+            resized(old, &egui::TextStyle::Heading, 18.5),
         ),
         (
             egui::TextStyle::Body,
-            resized(old, &egui::TextStyle::Body, 14.0),
+            resized(old, &egui::TextStyle::Body, 13.5),
         ),
         (
             egui::TextStyle::Button,
-            resized(old, &egui::TextStyle::Button, 14.0),
+            resized(old, &egui::TextStyle::Button, 13.5),
         ),
         (
             egui::TextStyle::Small,
-            resized(old, &egui::TextStyle::Small, 12.0),
+            resized(old, &egui::TextStyle::Small, 11.5),
         ),
         (
             egui::TextStyle::Monospace,
-            resized(old, &egui::TextStyle::Monospace, 13.0),
+            resized(old, &egui::TextStyle::Monospace, 12.5),
         ),
     ]
     .into();
 
     // Spacing on a 4/8 grid.
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.window_margin = egui::Margin::same(12);
+    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+    style.spacing.window_margin = egui::Margin::same(16);
     style.spacing.menu_margin = egui::Margin::same(8);
     style.spacing.button_padding = egui::vec2(10.0, 5.0);
     style.spacing.interact_size = egui::vec2(40.0, 24.0);
@@ -172,16 +183,16 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.menu_corner_radius = egui::CornerRadius::same(RADIUS);
     visuals.window_stroke = egui::Stroke::new(1.0_f32, HAIRLINE);
     visuals.window_shadow = egui::epaint::Shadow {
-        offset: [0, 8],
-        blur: 24,
+        offset: [0, 10],
+        blur: 28,
         spread: 0,
-        color: egui::Color32::from_black_alpha(96),
+        color: egui::Color32::from_black_alpha(72),
     };
     visuals.popup_shadow = egui::epaint::Shadow {
-        offset: [0, 4],
-        blur: 16,
+        offset: [0, 6],
+        blur: 18,
         spread: 0,
-        color: egui::Color32::from_black_alpha(80),
+        color: egui::Color32::from_black_alpha(56),
     };
     // Sliders show their filled portion in the selection
     // colour (the bright accent below, since 0.6.0).
@@ -200,14 +211,18 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.widgets.noninteractive = wv(PANEL_BG, HAIRLINE);
     visuals.widgets.inactive = wv(CONTROL_BG, HAIRLINE);
     visuals.widgets.hovered = wv(CONTROL_BG_HOVER, STROKE_SOFT);
-    visuals.widgets.active = wv(ACCENT_DARK, ACCENT_DARK);
+    visuals.widgets.active = wv(ACCENT_SOFT_BOTTOM, ACCENT_STROKE);
     visuals.widgets.open = wv(CONTROL_BG_HOVER, STROKE_SOFT);
     // Selection is the bright accent since 0.6.0: it drives
     // the slider's filled trail, progress-bar fills, selected
     // combo entries and text selection — the mockups' red is
     // the bright one, not the deep red 0.5.0 used here.
-    visuals.selection.bg_fill = ACCENT;
-    visuals.selection.stroke = egui::Stroke::new(1.0_f32, TEXT_INVERSE);
+    // Selection (0.16.0): the soft accent fill with cream
+    // text. It drives slider trails, progress fills, selected
+    // combo entries and text selection, so it stays calm at
+    // every size and keeps body contrast for selected text.
+    visuals.selection.bg_fill = ACCENT_SOFT_TOP;
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, TEXT);
 
     style.visuals = visuals;
     ctx.set_style(style);
@@ -241,7 +256,8 @@ mod theme_contrast_tests {
             (TEXT, CARD2),
             (TEXT_DIM, CARD),
             (TEXT_FAINT, CARD2),
-            (TEXT_INVERSE, ACCENT),
+            (TEXT, ACCENT_SOFT_TOP),
+            (TEXT, ACCENT_SOFT_BOTTOM),
         ] {
             assert!(
                 contrast(foreground, background) >= 4.5,
@@ -249,14 +265,17 @@ mod theme_contrast_tests {
                 contrast(foreground, background)
             );
         }
-        for amount in [0.10, 0.12] {
+        for amount in [0.06, 0.08] {
             assert!(
                 contrast(
-                    TEXT_INVERSE,
-                    lerp_color(ACCENT, egui::Color32::WHITE, amount)
+                    TEXT,
+                    lerp_color(ACCENT_SOFT_TOP, egui::Color32::WHITE, amount)
                 ) >= 4.5
             );
         }
+        // The accent itself is a UI and large-text colour on
+        // the dark surfaces: it must stay clearly visible.
+        assert!(contrast(ACCENT, PANEL_BG) >= 3.0);
     }
     #[test]
     fn theme_installs_shared_palette() {
@@ -265,7 +284,7 @@ mod theme_contrast_tests {
         let visuals = &ctx.style().visuals;
         assert_eq!(visuals.panel_fill, PANEL_BG);
         assert_eq!(visuals.widgets.inactive.bg_fill, CARD2);
-        assert_eq!(visuals.selection.bg_fill, ACCENT);
-        assert_eq!(visuals.selection.stroke.color, TEXT_INVERSE);
+        assert_eq!(visuals.selection.bg_fill, ACCENT_SOFT_TOP);
+        assert_eq!(visuals.selection.stroke.color, TEXT);
     }
 }

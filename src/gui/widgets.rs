@@ -94,7 +94,7 @@ pub fn paint_soft_glow(
     radius: f32,
     color: egui::Color32,
 ) {
-    for (expand, alpha) in [(6.0_f32, 22_u8), (4.0, 38), (2.0, 58)] {
+    for (expand, alpha) in [(6.0_f32, 10_u8), (4.0, 18), (2.0, 28)] {
         painter.rect_filled(
             rect.expand(expand),
             radius + expand,
@@ -115,16 +115,16 @@ pub fn card_frame() -> egui::Frame {
         .corner_radius(RADIUS)
         .shadow(egui::epaint::Shadow {
             offset: [0, 2],
-            blur: 6,
+            blur: 8,
             spread: 0,
-            color: egui::Color32::from_black_alpha(60),
+            color: egui::Color32::from_black_alpha(36),
         })
-        .inner_margin(egui::Margin::same(12))
+        .inner_margin(egui::Margin::same(16))
         .outer_margin(egui::Margin {
             left: 0,
             right: 0,
             top: 0,
-            bottom: 8,
+            bottom: 12,
         })
 }
 
@@ -145,7 +145,7 @@ pub fn section_heading(text: &str) -> egui::RichText {
     egui::RichText::new(text.to_uppercase())
         .strong()
         .color(TEXT_FAINT)
-        .size(11.5)
+        .size(11.0)
 }
 
 /// A focus ring for custom-painted controls (0.6.0): an
@@ -155,12 +155,14 @@ pub fn paint_focus_ring(painter: &egui::Painter, rect: egui::Rect, radius: f32) 
     painter.rect_stroke(
         rect.expand(1.5),
         egui::CornerRadius::same((radius + 1.5) as u8),
-        egui::Stroke::new(2.0_f32, ACCENT),
+        egui::Stroke::new(1.5_f32, ACCENT),
         egui::epaint::StrokeKind::Outside,
     );
 }
 
-/// A primary action uses a bright accent with inverse text. Selected chips
+/// A primary action (0.16.0) uses a soft accent fill, a thin
+/// accent stroke and cream text. Selected chips reuse the
+/// painter with the same soft fill. Selected chips
 /// reuse the painter with their own dark fill and light text.
 /// Implements `Widget` so every 0.5.0 call site
 /// (`ui.add`, `ui.add_enabled`, `ui.add_sized`, `.min_size`)
@@ -183,10 +185,10 @@ pub fn primary_button(text: &str) -> GradientButton {
     GradientButton {
         text: text.to_string(),
         min_size: egui::Vec2::ZERO,
-        top: ACCENT,
-        bottom: ACCENT,
+        top: ACCENT_SOFT_TOP,
+        bottom: ACCENT_SOFT_BOTTOM,
         glow: true,
-        inverse_text: true,
+        inverse_text: false,
         text_size: None,
     }
 }
@@ -227,7 +229,7 @@ impl egui::Widget for GradientButton {
         let size = desired.max(self.min_size);
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
         if ui.is_rect_visible(rect) {
-            let radius = rect.height() / 2.0;
+            let radius = RADIUS as f32;
             let (mut top, mut bottom) = (self.top, self.bottom);
             if !enabled {
                 top = CARD2;
@@ -241,24 +243,27 @@ impl egui::Widget for GradientButton {
                 top = lerp_color(top, target, 0.12);
                 bottom = lerp_color(bottom, target, 0.12);
             } else if response.hovered() {
-                top = lerp_color(top, egui::Color32::WHITE, 0.10);
-                bottom = lerp_color(bottom, egui::Color32::WHITE, 0.10);
+                top = lerp_color(top, egui::Color32::WHITE, 0.06);
+                bottom = lerp_color(bottom, egui::Color32::WHITE, 0.06);
             }
             let painter = ui.painter();
             if self.glow && enabled {
                 paint_soft_glow(painter, rect, radius, ACCENT_DARK);
             }
             paint_vertical_gradient(painter, rect, radius, top, bottom);
-            // Light top edge, inset like the mockup's.
+            // Thin accent stroke plus a quiet top highlight.
+            painter.rect_stroke(
+                rect,
+                egui::CornerRadius::same(RADIUS),
+                egui::Stroke::new(1.0_f32, ACCENT_STROKE),
+                egui::epaint::StrokeKind::Inside,
+            );
             painter.line_segment(
                 [
                     egui::pos2(rect.left() + radius, rect.top() + 0.5),
                     egui::pos2(rect.right() - radius, rect.top() + 0.5),
                 ],
-                egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgba_unmultiplied(0xFF, 0xB0, 0xB4, 110),
-                ),
+                egui::Stroke::new(1.0_f32, with_alpha(TOP_HIGHLIGHT, 90)),
             );
             if response.has_focus() {
                 paint_focus_ring(painter, rect, radius);
@@ -285,11 +290,11 @@ pub fn chip(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
             inverse_text: false,
             text_size: Some(12.5),
         });
-        // Accent outline over the gradient (mockup).
+        // Thin accent outline over the soft fill (0.16.0).
         ui.painter().rect_stroke(
             resp.rect,
-            egui::CornerRadius::same((resp.rect.height() / 2.0) as u8),
-            egui::Stroke::new(1.0_f32, ACCENT),
+            egui::CornerRadius::same(RADIUS),
+            egui::Stroke::new(1.0_f32, ACCENT_STROKE),
             egui::epaint::StrokeKind::Inside,
         );
         resp
@@ -304,7 +309,7 @@ pub fn chip(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
         let size = egui::vec2(galley.size().x + 26.0, 28.0);
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
         if ui.is_rect_visible(rect) {
-            let radius = rect.height() / 2.0;
+            let radius = RADIUS as f32;
             let fill = if response.is_pointer_button_down_on() {
                 CARD
             } else if response.hovered() {
@@ -367,7 +372,7 @@ pub fn switch(ui: &mut egui::Ui, on: &mut bool, accessible_name: &str) -> egui::
         if !ui.is_enabled() {
             track = lerp_color(track, egui::Color32::from_rgb(0x4A, 0x4A, 0x4C), 0.5);
         } else if response.hovered() {
-            track = lerp_color(track, egui::Color32::WHITE, 0.08);
+            track = lerp_color(track, egui::Color32::WHITE, 0.05);
         }
         painter.rect_filled(rect, 10.0, track);
         let knob_x = if *on {
@@ -429,13 +434,13 @@ pub fn paint_focus_ring_for_field(ui: &egui::Ui, resp: &egui::Response) {
         painter.rect_stroke(
             resp.rect.expand(3.0),
             egui::CornerRadius::same(RADIUS + 3),
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(0x4A, 0x1B, 0x1F)),
+            egui::Stroke::new(1.0_f32, ACCENT_DARK),
             egui::epaint::StrokeKind::Outside,
         );
         painter.rect_stroke(
             resp.rect.expand(1.0),
             egui::CornerRadius::same(RADIUS + 1),
-            egui::Stroke::new(2.0_f32, ACCENT),
+            egui::Stroke::new(1.5_f32, ACCENT),
             egui::epaint::StrokeKind::Outside,
         );
     }
@@ -448,5 +453,5 @@ pub fn paint_focus_ring_for_field(ui: &egui::Ui, resp: &egui::Response) {
 /// 10×10 box and paints the circle inside it.
 pub fn status_dot(ui: &mut egui::Ui, color: egui::Color32) {
     let (rect, _resp) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-    ui.painter().circle_filled(rect.center(), 4.0, color);
+    ui.painter().circle_filled(rect.center(), 3.5, color);
 }

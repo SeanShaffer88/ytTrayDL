@@ -239,13 +239,13 @@ fn main_controls(
     defaults: &str,
     missing: Option<ToolFamily>,
 ) -> MainControls {
-    ui.spacing_mut().item_spacing = egui::vec2(6.0, 5.0);
+    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
     let button_height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(30.0);
     let line = ui.text_style_height(&egui::TextStyle::Body);
     let nav_height = button_height.max(34.0);
-    let reserve = nav_height + 2.0 * button_height + 5.0 * line + 43.0;
+    let reserve = nav_height + 2.0 * button_height + 5.0 * line + 43.0 + 42.0;
     let editor_height = (ui.available_height() - reserve).max(3.0 * line + 8.0);
     let mut paste = false;
     let mut clear = false;
@@ -270,25 +270,33 @@ fn main_controls(
     let (rejected_event, oversized_event) = guard_batch_events(ui, &draft.text, input_id);
     let shortcut = ui.memory(|memory| memory.has_focus(input_id))
         && ui.input_mut(|input| input.consume_key(egui::Modifiers::CTRL, egui::Key::Enter));
-    let editor = egui::ScrollArea::vertical()
-        .id_salt("main-batch-text-scroll")
-        .auto_shrink([false, false])
-        .max_height(editor_height)
-        .min_scrolled_height(editor_height)
+    let editor = egui::Frame::NONE
+        .fill(WELL)
+        .stroke(egui::Stroke::new(1.0_f32, STROKE_DARK))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::same(4))
         .show(ui, |ui| {
-            let response = ui.add(
-                egui::TextEdit::multiline(&mut draft.text)
-                    .id(input_id)
-                    .hint_text("Paste one link per line, or several links together…")
-                    .desired_rows(3)
-                    .min_size(egui::vec2(0.0, editor_height))
-                    .char_limit(yttraydl::url_detect::MAX_BATCH_BYTES)
-                    .desired_width(ui.available_width())
-                    .margin(egui::vec2(10.0, 8.0)),
-            );
-            paint_focus_ring_for_field(ui, &response);
-            response
-        });
+            egui::ScrollArea::vertical()
+                .id_salt("main-batch-text-scroll")
+                .auto_shrink([false, false])
+                .max_height(editor_height)
+                .min_scrolled_height(editor_height)
+                .show(ui, |ui| {
+                    let response = ui.add(
+                        egui::TextEdit::multiline(&mut draft.text)
+                            .id(input_id)
+                            .hint_text("Paste one link per line, or several links together…")
+                            .desired_rows(3)
+                            .min_size(egui::vec2(0.0, editor_height))
+                            .char_limit(yttraydl::url_detect::MAX_BATCH_BYTES)
+                            .desired_width(ui.available_width())
+                            .margin(egui::vec2(10.0, 8.0)),
+                    );
+                    paint_focus_ring_for_field(ui, &response);
+                    response
+                })
+        })
+        .inner;
     let input = editor.inner;
     let rejected_input = rejected_event
         || draft.text.len() > yttraydl::url_detect::MAX_BATCH_BYTES
@@ -307,97 +315,110 @@ fn main_controls(
         .map(|batch| batch.urls.len())
         .unwrap_or(0);
     let ready = count > 0;
-    ui.add(egui::Label::new(format!("Defaults: {defaults}")).truncate())
-        .on_hover_text(format!(
-            "Defaults: {defaults}. Domain quality pins still apply."
-        ));
-    let mut queue_button = None;
-    let mut review_button = None;
-    ui.horizontal(|ui| {
-        let label = format!(
-            "Queue {count} {}",
-            if count == 1 { "Link" } else { "Links" }
-        );
-        queue_button = Some(
-            ui.add_enabled(ready, primary_button(&label))
-                .on_hover_text("Queue every valid link using your defaults (Ctrl+Enter)"),
-        );
-        review_button = Some(
-            ui.add_enabled(ready, egui::Button::new("Review Options"))
-                .on_hover_text("Choose quality and options for each link before downloading"),
-        );
-        ui.label(
-            egui::RichText::new("Ctrl+Enter")
-                .small()
-                .color(ui.visuals().weak_text_color()),
-        );
-    });
-    let queue_button = queue_button.unwrap();
-    let review_button = review_button.unwrap();
-    let message = draft
-        .feedback
-        .clone()
-        .unwrap_or_else(|| match &draft.preview {
-            Ok(batch) if batch.invalid_line_count > 0 => format!(
-                "{count} valid · {} invalid lines kept · {} duplicates",
-                batch.invalid_line_count, batch.duplicate_count
-            ),
-            Ok(batch) if batch.duplicate_count > 0 => format!(
-                "{count} unique links · {} duplicates ignored",
-                batch.duplicate_count
-            ),
-            Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults".into(),
-            Err(error) => error.to_string(),
-        });
-    ui.add(egui::Label::new(&message).truncate())
-        .on_hover_text(&message);
     let mut monitoring_changed = false;
     let mut auto_changed = false;
-    ui.horizontal(|ui| {
-        monitoring_changed = switch(ui, monitoring, "Monitor clipboard")
-            .on_hover_text("Monitor clipboard for supported links")
-            .changed();
-        ui.label("Clipboard");
-        auto_changed = switch(ui, auto, "Auto-download copied links")
-            .on_hover_text("Automatically download copied links using your defaults")
-            .changed();
-        ui.label("Auto-download");
-    });
     let mut setup_tools = None;
-    ui.horizontal(|ui| {
-        let button_width = ui
-            .painter()
-            .layout_no_wrap(
-                "Set up tools".to_owned(),
-                egui::TextStyle::Button.resolve(ui.style()),
-                TEXT,
-            )
-            .size()
-            .x
-            + 2.0 * ui.spacing().button_padding.x
-            + 4.0;
-        let status_width = if missing.is_some() {
-            ui.available_width() - button_width - ui.spacing().item_spacing.x
-        } else {
-            ui.available_width()
-        };
-        ui.add_sized(
-            [status_width.max(1.0), button_height],
-            egui::Label::new(status).truncate(),
-        )
-        .on_hover_text(status);
-        if missing.is_some()
-            && ui
-                .add_sized(
-                    [button_width, button_height],
-                    egui::Button::new("Set up tools"),
+    let mut queue_button: Option<egui::Response> = None;
+    let mut review_button: Option<egui::Response> = None;
+    egui::Frame::NONE
+        .fill(CARD)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.add(egui::Label::new(format!("Defaults: {defaults}")).truncate())
+                .on_hover_text(format!(
+                    "Defaults: {defaults}. Domain quality pins still apply."
+                ));
+            let mut queue_button_inner = None;
+            let mut review_button_inner = None;
+            ui.horizontal(|ui| {
+                let label = format!(
+                    "Queue {count} {}",
+                    if count == 1 { "Link" } else { "Links" }
+                );
+                queue_button_inner = Some(
+                    ui.add_enabled(ready, primary_button(&label))
+                        .on_hover_text("Queue every valid link using your defaults (Ctrl+Enter)"),
+                );
+                review_button_inner = Some(
+                    ui.add_enabled(ready, egui::Button::new("Review Options"))
+                        .on_hover_text(
+                            "Choose quality and options for each link before downloading",
+                        ),
+                );
+                ui.label(
+                    egui::RichText::new("Ctrl+Enter")
+                        .small()
+                        .color(ui.visuals().weak_text_color()),
+                );
+            });
+            queue_button = Some(queue_button_inner.unwrap());
+            review_button = Some(review_button_inner.unwrap());
+            let message = draft
+                .feedback
+                .clone()
+                .unwrap_or_else(|| match &draft.preview {
+                    Ok(batch) if batch.invalid_line_count > 0 => format!(
+                        "{count} valid · {} invalid lines kept · {} duplicates",
+                        batch.invalid_line_count, batch.duplicate_count
+                    ),
+                    Ok(batch) if batch.duplicate_count > 0 => format!(
+                        "{count} unique links · {} duplicates ignored",
+                        batch.duplicate_count
+                    ),
+                    Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults".into(),
+                    Err(error) => error.to_string(),
+                });
+            ui.add(egui::Label::new(&message).truncate())
+                .on_hover_text(&message);
+            ui.horizontal(|ui| {
+                monitoring_changed = switch(ui, monitoring, "Monitor clipboard")
+                    .on_hover_text("Monitor clipboard for supported links")
+                    .changed();
+                ui.label("Clipboard");
+                auto_changed = switch(ui, auto, "Auto-download copied links")
+                    .on_hover_text("Automatically download copied links using your defaults")
+                    .changed();
+                ui.label("Auto-download");
+            });
+            ui.horizontal(|ui| {
+                let button_width = ui
+                    .painter()
+                    .layout_no_wrap(
+                        "Set up tools".to_owned(),
+                        egui::TextStyle::Button.resolve(ui.style()),
+                        TEXT,
+                    )
+                    .size()
+                    .x
+                    + 2.0 * ui.spacing().button_padding.x
+                    + 4.0;
+                let status_width = if missing.is_some() {
+                    ui.available_width() - button_width - ui.spacing().item_spacing.x
+                } else {
+                    ui.available_width()
+                };
+                ui.add_sized(
+                    [status_width.max(1.0), button_height],
+                    egui::Label::new(egui::RichText::new(status).color(TEXT_DIM)).truncate(),
                 )
-                .on_hover_text("Choose an existing copy or install the missing media tool")
-                .clicked()
-        {
-            setup_tools = missing;
-        }
-    });
+                .on_hover_text(status);
+                if missing.is_some()
+                    && ui
+                        .add_sized(
+                            [button_width, button_height],
+                            egui::Button::new("Set up tools"),
+                        )
+                        .on_hover_text("Choose an existing copy or install the missing media tool")
+                        .clicked()
+                {
+                    setup_tools = missing;
+                }
+            });
+        });
+    let queue_button = queue_button.unwrap();
+    let review_button = review_button.unwrap();
     let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
     let review = review_button.clicked() && !rejected_input;
     let (buttons, local_action) = main_navigation_buttons(ui);
@@ -983,7 +1004,7 @@ impl App {
             ui.painter().rect_stroke(
                 tile,
                 egui::CornerRadius::same(11),
-                egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(0x4A, 0x30, 0x32)),
+                egui::Stroke::new(1.0_f32, BAND_EDGE),
                 egui::epaint::StrokeKind::Inside,
             );
             paint_top_highlight(ui.painter(), tile, 11.0);
@@ -998,7 +1019,7 @@ impl App {
             ui.label(
                 egui::RichText::new("ytTrayDL")
                     .strong()
-                    .size(20.0)
+                    .size(18.5)
                     .color(TEXT),
             );
             ui.label(
@@ -2694,7 +2715,9 @@ impl App {
                                 }
                             });
                             paint_grid_columns(ui,title_cell.rect,&action_rects);
-                            let metadata=format!("{} · {}",local_time_hhmm(e.finished_at_unix),e.preset_label);
+                            let host = host_of(&e.url);
+                            let domain = registrable(&host);
+                            let metadata=format!("{} · {} · {}",domain,local_time_hhmm(e.finished_at_unix),e.preset_label);
                             ui.add(egui::Label::new(egui::RichText::new(&metadata).color(TEXT_FAINT).small()).truncate()).on_hover_text(metadata);
                             previous_bottom=Some(ui.min_rect().bottom());
                         }

@@ -4,6 +4,8 @@ The main editor accepts explicit user intent, independently of clipboard
 monitoring. Pasting never queues or probes links. Enter inserts a newline;
 Ctrl+Enter and Queue N Links submit the complete current batch. Review Options
 uses the existing per-link popup route instead of immediately queueing downloads.
+A Download Now button sits under the editor. It submits the same batch through
+the same admission path and starts the downloads at once.
 
 `url_detect::parse_batch_input` is the canonical pure parser. It returns ordered
 first-spelling URLs, invalid nonempty lines for correction, and duplicate/invalid

@@ -202,6 +202,19 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                 let line = fixture.ctx.style().text_styles[&egui::TextStyle::Body].size;
                 assert!(drawn.controls.editor_rect.height() >= 3.0 * line);
                 assert!(drawn.body.contains_rect(drawn.controls.queue_button.rect));
+                assert!(drawn
+                    .body
+                    .contains_rect(drawn.controls.download_now_button.rect));
+                assert!(
+                    drawn.controls.download_now_button.rect.top()
+                        >= drawn.controls.editor_rect.bottom() - 0.5,
+                    "Download Now must sit under the URL entry box"
+                );
+                assert!(
+                    drawn.controls.download_now_button.rect.bottom()
+                        <= drawn.controls.queue_button.rect.top() + 0.5,
+                    "Download Now must sit above the defaults card"
+                );
                 assert!(drawn.body.contains_rect(drawn.controls.review_button.rect));
                 assert_eq!(drawn.controls.buttons.len(), MAIN_ACTIONS.len());
                 for (_, response) in &drawn.controls.buttons {
@@ -220,6 +233,49 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn download_now_requests_immediate_download_only_with_valid_input() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = Harness::new("https://example.invalid/a");
+    fixture.draw(size, Vec::new());
+    let drawn = fixture.draw(size, Vec::new());
+    assert!(drawn.controls.download_now_button.enabled());
+    // The gradient button paints its own text, so click its rect directly.
+    let pos = drawn.controls.download_now_button.rect.center();
+    fixture.draw(
+        size,
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    let clicked = fixture.draw(
+        size,
+        vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert!(clicked.controls.download_now);
+    assert!(!clicked.controls.queue && !clicked.controls.review);
+    assert_eq!(fixture.input.text, "https://example.invalid/a");
+
+    for text in ["", "fix this invalid line"] {
+        let mut fixture = Harness::new(text);
+        fixture.draw(size, Vec::new());
+        let drawn = fixture.draw(size, Vec::new());
+        assert!(!drawn.controls.download_now);
+        assert!(!drawn.controls.download_now_button.enabled());
     }
 }
 

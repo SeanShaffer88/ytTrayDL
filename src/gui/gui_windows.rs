@@ -97,7 +97,7 @@ fn main_navigation_buttons(
     let mut local_action = None;
     let height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
-        .max(34.0);
+        .max(32.0);
     let width = ((ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0)
         .floor()
         .max(1.0);
@@ -167,6 +167,7 @@ fn missing_tool(ready: bool, ytdlp: bool, ffmpeg: bool) -> Option<ToolFamily> {
 
 struct MainControls {
     queue: bool,
+    download_now: bool,
     review: bool,
     paste: bool,
     clear: bool,
@@ -182,6 +183,8 @@ struct MainControls {
     editor_rect: egui::Rect,
     #[cfg(test)]
     queue_button: egui::Response,
+    #[cfg(test)]
+    download_now_button: egui::Response,
     #[cfg(test)]
     review_button: egui::Response,
 }
@@ -239,14 +242,15 @@ fn main_controls(
     defaults: &str,
     missing: Option<ToolFamily>,
 ) -> MainControls {
-    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+    ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
     let button_height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(30.0);
     let line = ui.text_style_height(&egui::TextStyle::Body);
-    let nav_height = button_height.max(34.0);
-    let reserve = nav_height + 2.0 * button_height + 5.0 * line + 43.0 + 42.0;
-    let editor_height = (ui.available_height() - reserve).max(3.0 * line + 8.0);
+    let nav_height = button_height.max(32.0);
+    // Reserve one extra button row for Download Now under the editor.
+    let reserve = nav_height + 3.0 * button_height + 5.0 * line + 43.0 + 42.0 + 8.0;
+    let editor_height = (ui.available_height() - reserve).max(3.0 * line);
     let mut paste = false;
     let mut clear = false;
     let mut undo_clear = false;
@@ -274,7 +278,7 @@ fn main_controls(
         .fill(WELL)
         .stroke(egui::Stroke::new(1.0_f32, STROKE_DARK))
         .corner_radius(RADIUS)
-        .inner_margin(egui::Margin::same(4))
+        .inner_margin(egui::Margin::same(2))
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("main-batch-text-scroll")
@@ -315,6 +319,13 @@ fn main_controls(
         .map(|batch| batch.urls.len())
         .unwrap_or(0);
     let ready = count > 0;
+    let download_now_button = ui
+        .add_enabled(
+            ready,
+            primary_button("Download Now")
+                .min_size(egui::vec2(ui.available_width(), button_height)),
+        )
+        .on_hover_text("Download every valid link now using your defaults");
     let mut monitoring_changed = false;
     let mut auto_changed = false;
     let mut setup_tools = None;
@@ -324,7 +335,7 @@ fn main_controls(
         .fill(CARD)
         .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
         .corner_radius(RADIUS)
-        .inner_margin(egui::Margin::symmetric(10, 8))
+        .inner_margin(egui::Margin::symmetric(10, 5))
         .show(ui, |ui| {
             ui.add(egui::Label::new(format!("Defaults: {defaults}")).truncate())
                 .on_hover_text(format!(
@@ -403,7 +414,10 @@ fn main_controls(
                     ui.available_width()
                 };
                 ui.add_sized(
-                    [status_width.max(1.0), button_height],
+                    [
+                        status_width.max(1.0),
+                        if missing.is_some() { button_height } else { line },
+                    ],
                     egui::Label::new(egui::RichText::new(status).color(TEXT_DIM)).truncate(),
                 )
                 .on_hover_text(status);
@@ -423,10 +437,12 @@ fn main_controls(
     let queue_button = queue_button.unwrap();
     let review_button = review_button.unwrap();
     let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
+    let download_now = download_now_button.clicked() && ready && !rejected_input;
     let review = review_button.clicked() && !rejected_input;
     let (buttons, local_action) = main_navigation_buttons(ui);
     MainControls {
         queue,
+        download_now,
         review,
         paste,
         clear,
@@ -442,6 +458,8 @@ fn main_controls(
         editor_rect: editor.inner_rect,
         #[cfg(test)]
         queue_button,
+        #[cfg(test)]
+        download_now_button,
         #[cfg(test)]
         review_button,
     }
@@ -1104,7 +1122,7 @@ impl App {
         if controls.undo_clear {
             self.manual_input.undo_clear();
         }
-        if (controls.queue || controls.review)
+        if (controls.queue || controls.download_now || controls.review)
             && !(controls.paste || controls.clear || controls.undo_clear)
         {
             match yttraydl::url_detect::parse_batch_input(&self.manual_input.text) {
@@ -1132,6 +1150,18 @@ impl App {
                             "Reviewing {} links · {} invalid lines kept",
                             batch.urls.len(),
                             batch.invalid_line_count
+                        )
+                    } else if controls.download_now {
+                        // Same admission operation as Queue: enqueue the batch
+                        // with the current defaults, then pump so downloads
+                        // start now.
+                        let result = self
+                            .downloads
+                            .enqueue_manual_batch(&batch.urls, &self.settings);
+                        self.pump_downloads();
+                        format!(
+                            "Download started for {} · {} already queued · {} invalid lines kept",
+                            result.queued, result.already_queued, batch.invalid_line_count
                         )
                     } else {
                         let result = self

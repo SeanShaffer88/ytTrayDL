@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.3] - 2026-12-13
+
+- Add a Download Now button under the link box on the main window.
+- The button uses your current defaults. It starts the downloads at once, with no separate queue step.
+- The button stays off when the box holds no valid link. Bad lines stay in the box, as with Queue.
+- The Queue button, Review Options, and Ctrl+Enter keep their current behavior.
+- The Windows look of the new button is not yet tried by hand on Windows.
+
 ## [0.16.2] - 2026-12-13
 
 - Replace the portable ZIP with a real PortableApps.com package, `ytTrayDLPortable_0.16.2.paf.exe`.

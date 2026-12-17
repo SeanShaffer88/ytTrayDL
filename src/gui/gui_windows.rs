@@ -966,6 +966,9 @@ impl App {
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         self.panel_footer(&mut footer, footer_rect);
+        if let Some(glow) = inward_edge_glow(full) {
+            ui.painter_at(full).add(egui::Shape::mesh(glow));
+        }
     }
 
     fn panel_body(&mut self, ui: &mut egui::Ui) {

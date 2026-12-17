@@ -70,6 +70,57 @@ pub fn paint_vertical_gradient(
     }
 }
 
+/// A single, inert mesh fading inward from the four client-area edges.
+pub(super) fn inward_edge_glow(rect: egui::Rect) -> Option<egui::Mesh> {
+    if !rect.is_positive() || !rect.is_finite() {
+        return None;
+    }
+    let inset = 8.0_f32.min(rect.width() / 4.0).min(rect.height() / 4.0);
+    let inner = rect.shrink(inset);
+    let outer_corners = [
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.left_bottom(),
+    ];
+    let inner_corners = [
+        inner.left_top(),
+        inner.right_top(),
+        inner.right_bottom(),
+        inner.left_bottom(),
+    ];
+    let mut mesh = egui::Mesh::default();
+    for corner in outer_corners {
+        mesh.colored_vertex(corner, with_alpha(ACCENT, 76));
+    }
+    for corner in inner_corners {
+        mesh.colored_vertex(corner, egui::Color32::TRANSPARENT);
+    }
+    for i in 0..4_u32 {
+        let next = (i + 1) % 4;
+        mesh.add_triangle(i, next, 4 + next);
+        mesh.add_triangle(i, 4 + next, 4 + i);
+    }
+    Some(mesh)
+}
+
+#[cfg(test)]
+#[test]
+fn inward_edge_glow_stays_at_the_edges_with_a_clear_center() {
+    let rect = egui::Rect::from_min_size(egui::pos2(12.0, 20.0), egui::vec2(520.0, 585.0));
+    let mesh = inward_edge_glow(rect).unwrap();
+    assert_eq!(mesh.indices.len(), 24);
+    assert_eq!(mesh.vertices.len(), 8);
+    assert!(mesh.vertices.iter().all(|vertex| rect.contains(vertex.pos)));
+    assert!(mesh.vertices[..4]
+        .iter()
+        .all(|vertex| vertex.color.a() == 76));
+    assert!(mesh.vertices[4..].iter().all(|vertex| {
+        vertex.color == egui::Color32::TRANSPARENT && rect.shrink(8.0).contains(vertex.pos)
+    }));
+    assert!(inward_edge_glow(egui::Rect::NOTHING).is_none());
+}
+
 /// The 1px top-highlight line on a raised surface (0.6.0):
 /// a short light stroke along the top edge, inset by the
 /// corner radius so it never touches the corners.

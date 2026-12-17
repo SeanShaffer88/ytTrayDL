@@ -117,6 +117,7 @@ pub fn diag_log(message: &str) {
 
 pub mod dedupe;
 pub mod download;
+pub mod download_failure;
 pub mod history;
 pub mod hooks;
 pub mod platform;

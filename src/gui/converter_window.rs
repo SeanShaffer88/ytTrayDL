@@ -86,12 +86,13 @@ impl App {
         let mut start_batch = false;
         let mut cancel = false;
         let mut batch_edit = None;
+        let (initial, minimum) = work_viewport_size(ctx, [420.0, 300.0]);
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("yttraydl-converter"),
             egui::ViewportBuilder::default()
                 .with_title("ytTrayDL — Video converter")
-                .with_inner_size([620.0, 360.0])
-                .with_min_inner_size([420.0, 300.0]),
+                .with_inner_size(initial)
+                .with_min_inner_size(minimum),
             |ctx, _| {
                 if ctx.input(|i| i.viewport().close_requested()) {
                     open = false;

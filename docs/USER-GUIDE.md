@@ -5,9 +5,19 @@ links. This guide covers settings, media tools, command-line use and known limit
 
 ## Main Window and Batch Links
 
+On Windows, Downloads opens by the bottom-right corner of the work area.
+Its default height is about 60% of the usable screen. One left-click on the tray
+icon opens it, and the next hides it. The window X also hides it; downloads
+continue. To quit, choose **Exit ytTrayDL**. Turn off **Dock Downloads by the
+tray** in Settings > Advanced > General > Tray & Startup to use the normal resizable
+window and your saved close action.
+
+To hide the icon itself, open Settings > Advanced > General and turn off
+**Show Tray Icon**. ytTrayDL asks you to confirm and explains how to get it back.
+
 Paste one or more web links into the multiline editor. Enter adds a line;
-**Queue N Links** or **Ctrl+Enter** queues valid links with your defaults and
-per-domain quality rules. **Review Options** opens the per-link download prompts.
+**Queue downloads** or **Ctrl+Enter** queues valid links with your defaults and
+per-domain quality rules. **Review options** opens the per-link download prompts.
 Paste alone does not start a download. You can use **Paste** to append clipboard
 text, **Clear** to empty the editor and **Undo Clear** to recover that draft while
 the editor is empty. The one-level backup stays in memory and ends after a
@@ -18,21 +28,42 @@ Oversized input is rejected as a whole. Within those limits, invalid lines remai
 in the editor after valid links queue; the summary counts duplicates and links
 already queued with the same quality. See the [batch-input details](MANUAL-BATCH-INPUT.md).
 
-The main actions are **Downloads**, **Output Folder** and **Settings**. The
-optional **Local tools…** menu opens Player, Lyrics & Tags or Video Encoder.
-Downloads contains detailed progress, queue controls, saved links and failures.
-Tool downloads show their stage, bytes, speed and ETA when available; Cancel
-affects that tool operation.
+The queue is in the main Downloads window. Use job controls to pause, cancel,
+resume or reorder jobs. Open **Finished this session** or **History** to see
+earlier jobs. **Saved links and notices** appears when it has entries.
 
-Settings starts with everyday **General**, **Downloads** and **Tools** controls.
-Select **Advanced** to expose **Rules** and the remaining power-user options;
-select **Everyday** to return. Hidden settings and rules continue to apply, and
-switching views does not change their values or discard rule drafts. The view
-choice lasts for the current app session. Use **Jump to** where shown, the Rules
-choices or Previous/Next page controls to reach settings. The menu jumps to a
-section; a page can contain more than one section. Pages, lists and long choices
-are bounded rather than scrolling; resizing changes how many fit. The older
-[Settings layout notes](SETTINGS-POLISH-0.14.0.md) describe the previous layout.
+A failed job explains the problem next to its controls. **Open Tools** goes to
+ffmpeg settings when the error points there; it never installs anything.
+**Details** shows the original error. **Copy problem report** copies only the app
+version, platform, and problem type. It sends nothing and omits links, titles,
+paths, and logs. The quality label on a finished job names the requested preset,
+not the resolution confirmed in the file. If a job failed, its folder may contain
+incomplete files.
+
+Select the top-right gear to open Settings. **Edit defaults** opens Downloads
+settings, where you can change the quality and destination. **Open folder**
+opens the current destination. **Local tools** opens Player, Lyrics & Tags or
+Video Encoder. Each required tool has a status; **Set up tools** opens Settings
+when a tool is missing. Tool setup progress shows its stage, bytes, speed and
+ETA when available. Its Cancel button affects only that tool operation.
+
+Settings, the separate Downloads window, Player, Lyrics & Tags, and Video
+Encoder share a 760 × 640 default size when space allows. You can still resize
+them. The tray panel and quick prompts keep their own sizes.
+
+In Settings, the highlighted **View** button shows whether you are in
+**Everyday** or **Advanced**. Choose **General**, **Downloads**, **Rules** or
+**Tools** in the row below. You can open **Rules** from either view; it switches
+to Advanced automatically. **Everyday** shows common options. Detailed tray
+behavior, audio quality, subtitle languages and playlist rules are in
+**Advanced**. Hidden options still apply, and switching views does not reset
+values or rule drafts.
+
+Use **Previous** or **Next** at the bottom to move through a category's pages.
+On the Rules page, choose a rule group directly, or use **Back** and **Next
+group** at compact sizes. Lists and value choices still use pages where
+necessary. The older [Settings layout notes](SETTINGS-POLISH-0.14.0.md)
+describe a previous layout.
 
 ## Everyday Use
 
@@ -172,7 +203,7 @@ click once to show it, click again to hide it.
   previously downloaded videos; the popup offers "Download anyway".
 - **Progress you can see** — live percent, speed and ETA in the Downloads
   window, parsed from yt-dlp's own output.
-- **Full queue control** — in the Downloads window: reorder what's next,
+- **Full queue control** — in the main Downloads window: reorder what's next,
   pause and resume (yt-dlp can continue a partial file when the source permits),
   retry failures with their original quality, and pause
   or cancel everything at once — Pause all is in the tray menu too.
@@ -444,8 +475,8 @@ MIT — see [LICENSE](../LICENSE). ytTrayDL drives yt-dlp as a separate
 program; yt-dlp is published by its authors under the Unlicense.
 
 Settings value choices use radio buttons. Short groups are visible directly;
-larger groups open in a radio-button menu. Use **Jump to**, where shown, or the
-Rules choices to navigate directly to a section. Pages and long lists remain
+larger groups open in a radio-button menu. Use the category buttons and
+Previous/Next to navigate Settings. Pages and long lists remain
 paginated to keep Settings usable at compact sizes.
 
 ## Command line for local AI and scripts

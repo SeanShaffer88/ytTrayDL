@@ -18,6 +18,19 @@ fn main() {
     if mode == "fixture-fail" {
         eprintln!("ERROR: synthetic fixture failure");
         std::process::exit(3);
+    } else if let Some(error) = match mode.as_str() {
+        "fixture-unsupported" => Some("ERROR: Unsupported URL: https://example.invalid/test"),
+        "fixture-no-ffmpeg" => Some("ERROR: Postprocessing: ffmpeg not found"),
+        "fixture-merge-fail" => Some("ERROR: Postprocessing: Error merging formats"),
+        "fixture-access" => Some("ERROR: Sign in to confirm you're not a bot"),
+        _ => None,
+    } {
+        if mode == "fixture-merge-fail" {
+            println!("[download] Destination: synthetic.audio.m4a");
+            println!("[Merger] Merging formats into \"synthetic.mp4\"");
+        }
+        eprintln!("{error}");
+        std::process::exit(3);
     } else if mode == "fixture-argv" {
         assert_eq!(args.iter().filter(|arg| *arg == "--").count(), 1);
         assert_eq!(args[args.len() - 2], "--");

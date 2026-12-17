@@ -28,7 +28,7 @@ try {
  $exe=Join-Path $root 'yttraydl.exe';Copy-Item -LiteralPath $source -Destination $exe
  $null=New-Item -ItemType Directory -Path (Join-Path $root 'ytTrayDL-data')
  Set-Content -LiteralPath (Join-Path $root 'portable.txt') -Value ''
- $privateSettings=@{monitoring_enabled=$false;start_with_windows=$false;subscriptions=@();watch_interval_mins=0;close_action='tray';tray_icon_visible=$true;popup_timeout_secs=0;ytdlp_path=(Join-Path $root 'absent-downloader.exe');ffmpeg_path=(Join-Path $root 'absent-ffmpeg.exe');download_folder=(Join-Path $root 'downloads');notify_on_complete=$false;notify_on_error=$false}
+ $privateSettings=@{monitoring_enabled=$false;dock_main_panel=$false;start_with_windows=$false;subscriptions=@();watch_interval_mins=0;close_action='tray';tray_icon_visible=$true;popup_timeout_secs=0;ytdlp_path=(Join-Path $root 'absent-downloader.exe');ffmpeg_path=(Join-Path $root 'absent-ffmpeg.exe');download_folder=(Join-Path $root 'downloads');notify_on_complete=$false;notify_on_error=$false}
  $privateSettings|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $root 'ytTrayDL-data/settings.json')
  Add-Type -TypeDefinition @'
 using System;

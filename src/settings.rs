@@ -346,6 +346,9 @@ pub struct Settings {
     /// the choice dialog with a "remember" option; the choice can
     /// be changed later in Settings → General.
     pub close_action: CloseAction,
+    /// Dock the Windows panel beside the tray and make its X hide the panel.
+    /// The normal-window close preference is preserved when the panel is docked.
+    pub dock_main_panel: bool,
     /// Legacy field, kept only so existing settings.json files
     /// keep loading unchanged: it animated the Settings drawer
     /// slide in 0.2.1–0.5.0. Since 0.5.1 Settings is its
@@ -460,6 +463,7 @@ impl Default for Settings {
             default_action: DefaultAction::Prompt,
             detection_scope: DetectionScope::KnownSitesOnly,
             close_action: CloseAction::Ask,
+            dock_main_panel: true,
             animate_settings_drawer: true,
             ignored_domains: Vec::new(),
             auto_domains: Vec::new(),
@@ -902,6 +906,11 @@ mod tests {
         // Old settings files (no close_action key) still load.
         let legacy: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(legacy.close_action, CloseAction::Ask);
+        assert!(legacy.dock_main_panel);
+        let normal: Settings =
+            serde_json::from_str(r#"{"dock_main_panel":false,"close_action":"exit"}"#).unwrap();
+        assert!(!normal.dock_main_panel);
+        assert_eq!(normal.close_action, CloseAction::Exit);
         for a in CloseAction::ALL {
             let json = serde_json::to_string(&a).unwrap();
             assert_eq!(serde_json::from_str::<CloseAction>(&json).unwrap(), a);

@@ -2,9 +2,9 @@
 
 The main editor accepts explicit user intent, independently of clipboard
 monitoring. Pasting never queues or probes links. Enter inserts a newline;
-Ctrl+Enter and Queue N Links submit the complete current batch. Review Options
+Ctrl+Enter and Queue downloads submit the complete current batch. Review options
 uses the existing per-link popup route instead of immediately queueing downloads.
-A Download Now button sits under the editor. It submits the same batch through
+A Download now button sits under the editor. It submits the same batch through
 the same admission path and starts the downloads at once.
 
 `url_detect::parse_batch_input` is the canonical pure parser. It returns ordered
@@ -37,10 +37,10 @@ the preceding draft. Clear keeps one backup in memory; Undo Clear is enabled onl
 for an empty editor, never overwrites new text, and expires on successful
 submission. No draft or backup is added to persisted settings or logs.
 
-The outer main window and Settings do not scroll. Only the text editor has a
-bounded local scroll viewport for longer batches. Core navigation, the Local
-tools menu trigger and the submit controls remain outside that viewport. Theme
-values and saved preferences are retained.
+The editor scrolls within the link area. In a taller window, the queue scrolls
+separately so the editor stays visible. At short window heights, scroll the
+main content to reach the queue. The title, Settings gear and quit controls stay
+outside that scroll area. Settings continues to use pages, not a scrolling form.
 
 Verification uses pure parser/admission tests and the actual egui renderer:
 600×450 and 480×420 logical sizes, pixels-per-point 1–2, long multiline inputs,

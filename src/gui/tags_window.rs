@@ -139,12 +139,13 @@ impl App {
         let mut search = false;
         let mut chosen_lyrics = None;
         let mut cancel = false;
+        let (initial, minimum) = work_viewport_size(ctx, [420.0, 360.0]);
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("yttraydl-tags"),
             egui::ViewportBuilder::default()
                 .with_title("ytTrayDL — Lyrics & tags")
-                .with_inner_size([620.0, 560.0])
-                .with_min_inner_size([420.0, 360.0]),
+                .with_inner_size(initial)
+                .with_min_inner_size(minimum),
             |ctx, _| {
                 if ctx.input(|i| i.viewport().close_requested()) { open = false; }
                 egui::CentralPanel::default().show(ctx, |ui| {

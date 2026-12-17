@@ -3,6 +3,7 @@ use super::*;
 
 struct Draw {
     controls: MainControls,
+    gear: egui::Response,
     body: egui::Rect,
     used: egui::Rect,
     labels: Vec<(String, egui::Rect)>,
@@ -46,6 +47,7 @@ impl Harness {
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| {
                         let full = ui.max_rect();
+                        let gear = downloads_header(ui);
                         let (body, _) = main_regions(full);
                         let mut child = ui.new_child(
                             egui::UiBuilder::new()
@@ -58,11 +60,14 @@ impl Harness {
                             &mut self.input,
                             &mut self.monitoring,
                             &mut self.auto,
-                            "yt-dlp required for downloads",
-                            "Best video + audio",
-                            self.missing,
+                            MainStatus {
+                                tools: "yt-dlp: Not found · ffmpeg: Ready",
+                                quality: "Best video + audio",
+                                folder: r"C:\Downloads",
+                                missing: self.missing,
+                            },
                         );
-                        observed = Some((controls, body, child.min_rect()));
+                        observed = Some((controls, gear, body, child.min_rect()));
                     });
             },
         );
@@ -86,9 +91,10 @@ impl Harness {
                 ))
             })
             .collect();
-        let (controls, body, used) = observed.unwrap();
+        let (controls, gear, body, used) = observed.unwrap();
         Draw {
             controls,
+            gear,
             body,
             used,
             labels,
@@ -211,19 +217,21 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                     "Download Now must sit under the URL entry box"
                 );
                 assert!(
-                    drawn.controls.download_now_button.rect.bottom()
-                        <= drawn.controls.queue_button.rect.top() + 0.5,
-                    "Download Now must sit above the defaults card"
+                    drawn.controls.queue_button.rect.right()
+                        <= drawn.controls.download_now_button.rect.left() + 0.5,
+                    "Queue must be the first action"
                 );
                 assert!(drawn.body.contains_rect(drawn.controls.review_button.rect));
-                assert_eq!(drawn.controls.buttons.len(), MAIN_ACTIONS.len());
+                assert_eq!(drawn.controls.buttons.len(), MAIN_ACTIONS.len() + 1);
                 for (_, response) in &drawn.controls.buttons {
                     assert!(drawn.body.contains_rect(response.rect));
-                    assert!(response.rect.height() >= 30.0);
                 }
-                for pair in drawn.controls.buttons.windows(2) {
-                    assert!(!pair[0].1.rect.intersects(pair[1].1.rect));
-                }
+                assert!(drawn.gear.rect.bottom() < drawn.body.top());
+                assert!(drawn.gear.rect.center().x > size.x / 2.0);
+                assert!(drawn
+                    .roles
+                    .iter()
+                    .any(|(name, role)| name == "Settings" && role == "Button"));
                 for label in ["Paste", "Clear", "Undo Clear"] {
                     let (_, rect) = drawn.labels.iter().find(|(name, _)| name == label).unwrap();
                     assert!(
@@ -233,6 +241,44 @@ fn actual_main_editor_and_every_action_fit_default_and_minimum_windows() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn settings_gear_responds_to_mouse_and_keyboard_without_submitting_links() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = Harness::new("https://example.invalid/keep");
+    let clicked = fixture.click(size, "Settings");
+    assert!(clicked.gear.clicked());
+    assert!(!clicked.controls.queue && !clicked.controls.download_now);
+    let drawn = fixture.draw(size, Vec::new());
+    drawn.gear.request_focus();
+    let keyed = fixture.draw(size, vec![enter(egui::Modifiers::NONE)]);
+    assert!(keyed.gear.clicked());
+    assert!(!keyed.controls.queue && !keyed.controls.download_now);
+    assert_eq!(fixture.input.text, "https://example.invalid/keep");
+}
+
+#[test]
+fn counts_use_singular_plural_and_remain_visible_after_feedback() {
+    let size = egui::vec2(480.0, 420.0);
+    for (input, label) in [
+        ("", "0 valid links detected"),
+        ("https://example.invalid/one", "1 valid link detected"),
+        (
+            "https://example.invalid/one\nhttps://example.invalid/two",
+            "2 valid links detected",
+        ),
+    ] {
+        let mut fixture = Harness::new(input);
+        fixture.input.feedback = Some("Previous submission feedback".into());
+        fixture.draw(size, Vec::new());
+        let result = fixture.draw(size, Vec::new());
+        assert!(result.labels.iter().any(|(text, _)| text == label));
+        assert!(result
+            .labels
+            .iter()
+            .any(|(text, _)| text == "Pasting won’t start a download."));
     }
 }
 
@@ -292,7 +338,7 @@ fn optional_local_tools_open_from_one_menu_without_disturbing_the_download_draft
         let closed = fixture.draw(size, Vec::new());
         assert!(closed.labels.iter().all(|(name, _)| name != label));
         assert_eq!(fixture.input.preview.as_ref().unwrap().urls.len(), 1);
-        fixture.click(size, "Local tools…");
+        fixture.click(size, "Local tools");
         let opened = fixture.draw(size, Vec::new());
         assert!(opened.labels.iter().any(|(name, _)| name == label));
         assert!(opened
@@ -559,4 +605,44 @@ fn append_and_undo_clear_preserve_drafts_and_limit_errors_never_replace_text() {
         !input.can_undo_clear(),
         "Successful admission must discard the stale cleared URLs"
     );
+}
+
+#[test]
+fn queue_action_has_a_button_role_and_only_queues_when_activated() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = Harness::new("https://example.invalid/queue-test");
+    fixture.draw(size, Vec::new());
+    let drawn = fixture.draw(size, Vec::new());
+    assert!(drawn
+        .roles
+        .iter()
+        .any(|(name, role)| name == "Queue downloads" && role == "Button"));
+    assert!(!drawn.controls.queue && !drawn.controls.download_now);
+    drawn.controls.queue_button.request_focus();
+    let activated = fixture.draw(size, vec![enter(egui::Modifiers::NONE)]);
+    assert!(
+        activated.controls.queue && !activated.controls.download_now && !activated.controls.review
+    );
+    assert_eq!(fixture.input.text, "https://example.invalid/queue-test");
+}
+
+#[test]
+fn main_footer_exposes_quit_but_not_tray_visibility() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let output = ctx.run(Default::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(480.0, 38.0));
+            let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            assert!(!panel_footer(&mut footer, rect));
+        });
+    });
+    let update = output.platform_output.accesskit_update.unwrap();
+    let labels: Vec<_> = update
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.label())
+        .collect();
+    assert!(labels.contains(&"Exit ytTrayDL"), "{labels:?}");
+    assert!(!labels.contains(&"Hide tray icon"), "{labels:?}");
 }

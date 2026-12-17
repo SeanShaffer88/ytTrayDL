@@ -25,6 +25,18 @@ public static class FieldGuiNative {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr menu,uint item,StringBuilder text,int count,uint flags);
  public static string Class(long h){var b=new StringBuilder(256);GetClassName(new IntPtr(h),b,b.Capacity);return b.ToString();}
  public static void TrayMenu(int pid){foreach(var h in Windows(pid))if(Class(h)=="tray_icon_app"){Guard(h,pid);if(!PostMessage(new IntPtr(h),6002,IntPtr.Zero,new IntPtr(0x204)))throw new InvalidOperationException("Tray callback delivery failed");return;}throw new InvalidOperationException("Owned tray callback HWND missing");}
+ // Test transport for tray-icon 0.21.3, not a physical shell click.
+ public static void TrayLeftRelease(int pid) {
+  long owner=0;
+  foreach(var h in Windows(pid)) if(Class(h)=="tray_icon_app"){
+   if(owner!=0)throw new InvalidOperationException("Owned tray callback HWND is ambiguous");
+   owner=h;
+  }
+  if(owner==0)throw new InvalidOperationException("Owned tray callback HWND missing");
+  Guard(owner,pid);
+  if(!PostMessage(new IntPtr(owner),6002,IntPtr.Zero,new IntPtr(0x202)))
+   throw new InvalidOperationException("Owned tray left-release callback delivery failed");
+ }
  static void Guard(long h,int pid){uint id;GetWindowThreadProcessId(new IntPtr(h),out id);if(id!=pid)throw new InvalidOperationException("Window identity changed: HWND="+h+", expectedPID="+pid+", actualPID="+id);}
  public static string[] MenuLabels(long h,int pid){Guard(h,pid);if(Class(h)!="#32768")throw new InvalidOperationException("Not a native menu window");var m=ReadMenu(h);int count=GetMenuItemCount(m);if(count<1||count>100)throw new InvalidOperationException("Invalid menu bound");var labels=new List<string>();for(uint i=0;i<count;i++){var b=new StringBuilder(512);GetMenuString(m,i,b,b.Capacity,0x400);labels.Add(b.ToString());}return labels.ToArray();}
  [StructLayout(LayoutKind.Sequential)] struct Rect {public int Left,Top,Right,Bottom;}

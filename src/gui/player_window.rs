@@ -272,10 +272,11 @@ impl App {
         let mut playlist_file: Option<std::path::PathBuf> = None;
         let mut export_file: Option<std::path::PathBuf> = None;
         let mut cancel_scan = false;
+        let (initial, minimum) = work_viewport_size(ctx, [420.0, 340.0]);
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("yttraydl-player"),
             egui::ViewportBuilder::default().with_title("ytTrayDL — Player")
-                .with_inner_size([640.0, 520.0]).with_min_inner_size([420.0, 340.0]),
+                .with_inner_size(initial).with_min_inner_size(minimum),
             |ctx, _| {
                 if ctx.input(|i| i.viewport().close_requested()) { open = false; }
                 egui::CentralPanel::default().show(ctx, |ui| {

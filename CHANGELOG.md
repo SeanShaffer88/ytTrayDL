@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0] - 2026-12-17
+
+- Dock the Downloads panel at the bottom right on Windows. A tray click opens or hides it, and the window X hides it without quitting.
+- Add separate areas for links, defaults, tool status, and the queue. Keep the charcoal theme with a faint crimson edge.
+- Make Everyday and Advanced Settings clear. Keep advanced choices available and remove the section dropdown.
+- Use a common opening size for the main work windows when space permits. Keep the tray panel compact.
+- Explain common download failures and show a next step. Copy a short problem report without links, local paths, or raw logs.
+- Label the quality shown in History as the requested preset, not the size of the finished video.
+
 ## [0.16.3] - 2026-12-13
 
 - Add a Download Now button under the link box on the main window.

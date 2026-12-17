@@ -90,7 +90,7 @@ fn main() -> eframe::Result<()> {
         renderer: eframe::Renderer::Glow,
         viewport: egui::ViewportBuilder::default()
             .with_title("ytTrayDL")
-            .with_inner_size([600.0, 450.0])
+            .with_inner_size([740.0, 610.0])
             .with_min_inner_size([480.0, 420.0])
             .with_resizable(true)
             .with_visible(false) // tray-first: the panel opens on demand

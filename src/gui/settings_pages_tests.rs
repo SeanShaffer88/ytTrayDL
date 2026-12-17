@@ -23,6 +23,7 @@ fn settings_fixture() -> Settings {
         default_action: DefaultAction::AutoDownload,
         detection_scope: DetectionScope::AllUrls,
         close_action: CloseAction::ALL[1],
+        dock_main_panel: false,
         animate_settings_drawer: false,
         dedupe_window_secs: 211,
         skip_already_downloaded: true,
@@ -929,8 +930,8 @@ fn actual_second_progress_cancel_stays_local_and_disables_repeat_cancel() {
             },
             |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    compact_progress(ui, &mut first);
-                    compact_progress(ui, &mut second);
+                    compact_progress(ui, &mut first, false);
+                    compact_progress(ui, &mut second, false);
                 });
             },
         );
@@ -1139,3 +1140,30 @@ fn rules_radio_buttons_select_each_category_without_mutating_settings() {
 
 #[path = "settings_polish_tests.rs"]
 mod polish_tests;
+
+#[test]
+fn main_defaults_shortcut_preserves_settings_modes_and_draft_values() {
+    let ctx = egui::Context::default();
+    let settings = Settings {
+        download_folder: std::path::PathBuf::from("test destination"),
+        default_preset: Preset::Best,
+        ..Default::default()
+    };
+    for advanced in [false, true] {
+        set_advanced_mode(&ctx, advanced);
+        let (mut tab, mut sections, mut anchors) = (3, [0; 4], [0; 4]);
+        select_download_defaults(&ctx, &mut tab, &mut sections, &mut anchors, &settings);
+        assert_eq!(tab, 1);
+        assert_eq!(sections[tab], 0);
+        assert_eq!(
+            visible_flat_rows(tab, &settings, advanced)[anchors[tab]].1,
+            "folder"
+        );
+        assert_eq!(advanced_mode(&ctx), advanced);
+        assert_eq!(
+            settings.download_folder,
+            std::path::PathBuf::from("test destination")
+        );
+        assert_eq!(settings.default_preset, Preset::Best);
+    }
+}

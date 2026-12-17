@@ -7,13 +7,14 @@ The operating system paints the title bar. The main content has a named Settings
 gear, the existing batch editor and intent handlers, the current quality and
 folder, tool readiness and the live queue. The tray and command-line Downloads
 entry points still open the companion window, which shares the same job renderer
-and actions. Finished jobs, history and saved links are collapsed in the main
+and actions. Link entry, defaults, tool status and the queue have distinct panels.
+Finished jobs, history and saved links are collapsed in the main
 window. Settings shortcuts change navigation only. The palette uses charcoal,
 dark crimson and neutral text.
 
 Windows docks the main window to the lower-right work area by default. It
 uses the owned HWND and native DPI, not virtual desktop width. The initial
-window is 520 logical points wide and about half the work area high, unless
+window is 520 logical points wide and about 60% of the work area high, unless
 the minimum usable size needs more height. Resizing keeps the lower-right
 anchor once the pointer is released. Maximized or minimized windows retain
 standard Windows behavior. Docking does not replace the saved normal-window

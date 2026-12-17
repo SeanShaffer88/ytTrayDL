@@ -555,7 +555,11 @@ pub(super) fn render_row(
         "close" => {
             changed = choice(
                 ui,
-                "When I Close the Main Window",
+                if cfg!(windows) {
+                    "Close Action When Undocked"
+                } else {
+                    "When I Close the Main Window"
+                },
                 &mut s.close_action,
                 &CloseAction::ALL.map(|v| (v, v.label())),
             );

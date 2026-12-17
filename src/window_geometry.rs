@@ -41,7 +41,7 @@ impl WindowGeometry {
         }
     }
 
-    /// Default to a 520-point-wide panel occupying half the work area.
+    /// Default to a 520-point-wide panel occupying three fifths of the work area.
     /// Later resizes keep their current outer size, with the corner anchored.
     pub fn tray_panel(self, work: [i32; 4], frame: [i32; 2], initial: bool) -> Self {
         let scale = |points: i32| ((points * self.dpi as i32 + 48) / 96).max(1);
@@ -56,7 +56,7 @@ impl WindowGeometry {
         let (w, h) = if initial {
             (
                 scale(520) + frame[0],
-                (height / 2).max(scale(420) + frame[1]),
+                (height.saturating_mul(3) / 5).max(scale(420) + frame[1]),
             )
         } else {
             (self.width, self.height)
@@ -204,7 +204,7 @@ mod client_capacity_tests {
         let normal = initial.tray_panel([0, 0, 1920, 1040], [16, 39], true);
         assert_eq!(
             (normal.x, normal.y, normal.width, normal.height),
-            (1372, 508, 536, 520)
+            (1372, 404, 536, 624)
         );
         let left = WindowGeometry {
             dpi: 192,

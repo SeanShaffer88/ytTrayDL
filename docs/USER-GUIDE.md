@@ -6,7 +6,7 @@ links. This guide covers settings, media tools, command-line use and known limit
 ## Main Window and Batch Links
 
 On Windows, Downloads opens by the bottom-right corner of the work area.
-Its default height is about half the usable screen. One left-click on the tray
+Its default height is about 60% of the usable screen. One left-click on the tray
 icon opens it, and the next hides it. The window X also hides it; downloads
 continue. To quit, choose **Exit ytTrayDL**. Turn off **Dock Downloads by the
 tray** in Settings > General > Tray & Startup to use the normal resizable

@@ -231,13 +231,20 @@ fn guard_batch_events(ui: &mut egui::Ui, text: &str, id: egui::Id) -> (bool, boo
 
 /// Actual main content, shared with headless widget/keyboard tests.
 fn main_controls(
-    ui: &mut egui::Ui,
+    form_ui: &mut egui::Ui,
     draft: &mut MainInput,
     monitoring: &mut bool,
     auto: &mut bool,
     display: MainStatus<'_>,
 ) -> MainControls {
-    ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
+    form_ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
+    let mut link_section = egui::Frame::NONE
+        .fill(CARD)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::symmetric(9, 3))
+        .begin(form_ui);
+    let ui = &mut link_section.content_ui;
     let button_height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(30.0);
@@ -356,6 +363,10 @@ fn main_controls(
         ui.add(egui::Label::new(&message).truncate())
             .on_hover_text(message);
     }
+    link_section.end(form_ui);
+
+    let ui = form_ui;
+    ui.add_space(3.0);
     let mut edit_defaults = None;
     egui::Frame::NONE
         .fill(CARD)
@@ -394,17 +405,27 @@ fn main_controls(
         })
         .inner;
     buttons.extend(edit_defaults);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(display.tools).small().color(TEXT_DIM));
-        if display.missing.is_some()
-            && ui
-                .button("Set up tools")
-                .on_hover_text("Choose an existing copy or install the missing media tool")
-                .clicked()
-        {
-            setup_tools = display.missing;
-        }
-    });
+    ui.add_space(2.0);
+    egui::Frame::NONE
+        .fill(WELL)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(egui::Margin::symmetric(9, 1))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new("Tools").small().strong());
+                ui.label(egui::RichText::new(display.tools).small().color(TEXT_DIM));
+                if display.missing.is_some()
+                    && ui
+                        .button("Set up tools")
+                        .on_hover_text("Choose an existing copy or install the missing media tool")
+                        .clicked()
+                {
+                    setup_tools = display.missing;
+                }
+            });
+        });
     let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
     let download_now = download_now_button.clicked() && ready && !rejected_input;
     let review = review_button.clicked() && !rejected_input;

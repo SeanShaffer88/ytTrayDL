@@ -56,10 +56,15 @@ try{
   }
   $expectedInset=[int][Math]::Round(12*$scale)
   Start-Sleep -Milliseconds 750;$initial=[FieldGuiNative]::Metrics($h,$p.Id)
-  $expectedHeight=[int][Math]::Floor(($initial[15]-$initial[13])/2)
-  $expectedClientWidth=[int][Math]::Round(520*$scale)
+  $workHeight=$initial[15]-$initial[13]
+  $workWidth=$initial[14]-$initial[12]
+  $frameHeight=$initial[3]-$initial[7]
+  $frameWidth=$initial[2]-$initial[6]
+  $minimumOuterHeight=[int][Math]::Round(420*$scale)+$frameHeight
+  $expectedHeight=[Math]::Min(($workHeight-2*$expectedInset),[Math]::Max($minimumOuterHeight,[int][Math]::Floor($workHeight*3/5)))
+  $expectedClientWidth=[Math]::Min([int][Math]::Round(520*$scale),($workWidth-2*$expectedInset-$frameWidth))
   $sizeOkay=($initial[0]+$initial[2]-eq$initial[14]-$expectedInset) -and ($initial[1]+$initial[3]-eq$initial[15]-$expectedInset) -and ($initial[3]-eq$expectedHeight) -and ($initial[6]-eq$expectedClientWidth)
-  $r.cases+=@{name='dock-work-area-corner-and-half-height';status=$(if($sizeOkay){'Pass'}else{'Fail'});actualMetrics=$initial;expectedOuterHeight=$expectedHeight}
+  $r.cases+=@{name='dock-work-area-corner-and-default-height';status=$(if($sizeOkay){'Pass'}else{'Fail'});actualMetrics=$initial;expectedOuterHeight=$expectedHeight}
   [FieldGuiNative]::TrayLeftRelease($p.Id); Wait-Visibility $false
   Start-Sleep -Milliseconds 450
   [FieldGuiNative]::TrayLeftRelease($p.Id); Wait-Visibility $true

@@ -2496,7 +2496,7 @@ impl eframe::App for App {
                     self.panel_ui(ui);
                 });
             if self.tray_panel_docked() {
-                if platform::dock_main_panel(!self.dock_ready, self.dock_cursor) {
+                if yttraydl::platform::dock_main_panel(!self.dock_ready, self.dock_cursor) {
                     self.dock_ready = true;
                     self.dock_cursor = None;
                 }

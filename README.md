@@ -136,7 +136,7 @@ Settings opens with everyday **General**, **Downloads** and **Tools** controls.
 Select **Advanced** for site rules, filenames, limits, automation, data management
 and the other power-user options; **Everyday** returns to the shorter view. Hidden
 settings and rules still apply, and switching views does not reset them. Use
-**Jump to** where shown, the Rules choices or Previous/Next to reach controls
+the category buttons and Previous/Next to reach controls
 without scrolling.
 
 ## Work With Local Media

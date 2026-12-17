@@ -9,7 +9,7 @@ On Windows, Downloads opens by the bottom-right corner of the work area.
 Its default height is about 60% of the usable screen. One left-click on the tray
 icon opens it, and the next hides it. The window X also hides it; downloads
 continue. To quit, choose **Exit ytTrayDL**. Turn off **Dock Downloads by the
-tray** in Settings > General > Tray & Startup to use the normal resizable
+tray** in Settings > Advanced > General > Tray & Startup to use the normal resizable
 window and your saved close action.
 
 Paste one or more web links into the multiline editor. Enter adds a line;
@@ -36,15 +36,19 @@ Video Encoder. Each required tool has a status; **Set up tools** opens Settings
 when a tool is missing. Tool setup progress shows its stage, bytes, speed and
 ETA when available. Its Cancel button affects only that tool operation.
 
-Settings starts with everyday **General**, **Downloads** and **Tools** controls.
-Select **Advanced** to expose **Rules** and the remaining power-user options;
-select **Everyday** to return. Hidden settings and rules continue to apply, and
-switching views does not change their values or discard rule drafts. The view
-choice lasts for the current app session. Use **Jump to** where shown, the Rules
-choices or Previous/Next page controls to reach settings. The menu jumps to a
-section; a page can contain more than one section. Pages, lists and long choices
-are bounded rather than scrolling; resizing changes how many fit. The older
-[Settings layout notes](SETTINGS-POLISH-0.14.0.md) describe the previous layout.
+In Settings, the highlighted **View** button shows whether you are in
+**Everyday** or **Advanced**. Choose **General**, **Downloads**, **Rules** or
+**Tools** in the row below. You can open **Rules** from either view; it switches
+to Advanced automatically. **Everyday** shows common options. Detailed tray
+behavior, audio quality, subtitle languages and playlist rules are in
+**Advanced**. Hidden options still apply, and switching views does not reset
+values or rule drafts.
+
+Use **Previous** or **Next** at the bottom to move through a category's pages.
+On the Rules page, choose a rule group directly, or use **Back** and **Next
+group** at compact sizes. Lists and value choices still use pages where
+necessary. The older [Settings layout notes](SETTINGS-POLISH-0.14.0.md)
+describe a previous layout.
 
 ## Everyday Use
 
@@ -456,8 +460,8 @@ MIT — see [LICENSE](../LICENSE). ytTrayDL drives yt-dlp as a separate
 program; yt-dlp is published by its authors under the Unlicense.
 
 Settings value choices use radio buttons. Short groups are visible directly;
-larger groups open in a radio-button menu. Use **Jump to**, where shown, or the
-Rules choices to navigate directly to a section. Pages and long lists remain
+larger groups open in a radio-button menu. Use the category buttons and
+Previous/Next to navigate Settings. Pages and long lists remain
 paginated to keep Settings usable at compact sizes.
 
 ## Command line for local AI and scripts

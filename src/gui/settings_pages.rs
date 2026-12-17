@@ -75,25 +75,13 @@ fn everyday_row(tab: usize, row: &str) -> bool {
     match tab {
         0 => matches!(
             row,
-            "monitor"
-                | "action"
-                | "tray"
-                | "startup"
-                | "close"
-                | "dock"
-                | "notify-complete"
-                | "notify-error"
+            "monitor" | "action" | "startup" | "notify-complete" | "notify-error"
         ),
+        // The custom format box is emitted only after selecting Custom. Keep
+        // that paired control reachable without another mode switch.
         1 => matches!(
             row,
-            "folder"
-                | "preset"
-                | "format"
-                | "container"
-                | "audio-quality"
-                | "subtitles"
-                | "languages"
-                | "playlists"
+            "folder" | "preset" | "format" | "container" | "subtitles"
         ),
         3 => matches!(
             row,
@@ -1364,7 +1352,7 @@ pub(super) fn select_download_defaults(
     });
 }
 
-fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
+fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation, compact: bool) {
     ui.push_id(
         ("settings-operation", operation.progress.operation_id),
         |ui| {
@@ -1373,8 +1361,31 @@ fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
                 yttraydl::tools::ToolFamily::YtDlp => "yt-dlp",
                 yttraydl::tools::ToolFamily::FFmpeg => "ffmpeg",
             };
+            let details = (p.stage == yttraydl::tools::ToolStage::Download).then(|| {
+                let pct = p
+                    .total_bytes
+                    .filter(|total| *total > 0)
+                    .map(|total| format!("{:.0}%", 100.0 * p.bytes_done as f64 / total as f64))
+                    .unwrap_or_else(|| "?%".into());
+                format!(
+                    "{pct} {}{} {} {}",
+                    ytdlp::format_bytes(p.bytes_done).replace(' ', ""),
+                    p.total_bytes
+                        .map(|v| format!("/{}", ytdlp::format_bytes(v).replace(' ', "")))
+                        .unwrap_or_else(|| "/?".into()),
+                    p.bytes_per_second
+                        .map(|v| format!(
+                            "{}/s",
+                            ytdlp::format_bytes(v.max(0.0) as u64).replace(' ', "")
+                        ))
+                        .unwrap_or_else(|| "?/s".into()),
+                    p.eta_seconds
+                        .map(|v| format!("~{v}s"))
+                        .unwrap_or_else(|| "ETA ?".into())
+                )
+            });
             ui.horizontal(|ui| {
-                let text = format!(
+                let mut text = format!(
                     "{name}: {}",
                     if operation.cancelling {
                         "Cancelling…"
@@ -1382,6 +1393,12 @@ fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
                         p.stage.label()
                     }
                 );
+                if compact {
+                    if let Some(details) = &details {
+                        text.push_str(" · ");
+                        text.push_str(details);
+                    }
+                }
                 ui.add_sized(
                     [
                         remaining_after_button(ui, "Cancel"),
@@ -1398,29 +1415,10 @@ fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
                     operation.cancelling = true;
                 }
             });
-            if p.stage == yttraydl::tools::ToolStage::Download {
-                let pct = p
-                    .total_bytes
-                    .filter(|total| *total > 0)
-                    .map(|total| format!("{:.0}%", 100.0 * p.bytes_done as f64 / total as f64))
-                    .unwrap_or_else(|| "?%".into());
-                let text = format!(
-                    "{pct} {}{} {} {}",
-                    ytdlp::format_bytes(p.bytes_done).replace(' ', ""),
-                    p.total_bytes
-                        .map(|v| format!("/{}", ytdlp::format_bytes(v).replace(' ', "")))
-                        .unwrap_or_else(|| "/?".into()),
-                    p.bytes_per_second
-                        .map(|v| format!(
-                            "{}/s",
-                            ytdlp::format_bytes(v.max(0.0) as u64).replace(' ', "")
-                        ))
-                        .unwrap_or_else(|| "?/s".into()),
-                    p.eta_seconds
-                        .map(|v| format!("~{v}s"))
-                        .unwrap_or_else(|| "ETA ?".into())
-                );
-                ui.label(text);
+            if !compact {
+                if let Some(details) = details {
+                    ui.label(details);
+                }
             }
         },
     );
@@ -1498,31 +1496,66 @@ pub(super) fn render(
     let compact = ui.available_height() < 500.0;
     #[cfg(test)]
     let mut chrome = SettingsChrome::default();
-    if !compact {
-        let header = egui::Frame::NONE
-            .fill(WELL)
-            .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
-            .corner_radius(RADIUS)
-            .inner_margin(8)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Settings").strong().size(20.0));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        close = ui.button("Close").clicked();
+    let header = egui::Frame::NONE
+        .fill(WELL)
+        .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(RADIUS)
+        .inner_margin(3)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("View").strong());
+                for (mode, label) in [(false, "Everyday"), (true, "Advanced")] {
+                    let selected = advanced == mode;
+                    let response = ui.add(egui::Button::new(label).selected(selected));
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::RadioButton,
+                            true,
+                            selected,
+                            label,
+                        )
+                    });
+                    if response
+                        .on_hover_text(if mode {
+                            "Show all options and site rules"
+                        } else {
+                            "Show common options"
+                        })
+                        .clicked()
+                        && !selected
+                    {
+                        advanced = mode;
+                        jump = SettingsJump::ModeChange;
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    close = ui
+                        .button("Close")
+                        .on_hover_text("Settings save automatically")
+                        .clicked();
+                    if !compact {
                         ui.label(
-                            egui::RichText::new("Changes Save Automatically")
+                            egui::RichText::new("Changes save automatically")
                                 .small()
                                 .color(TEXT_DIM),
                         );
-                    });
+                    }
                 });
-            });
-        #[cfg(test)]
-        {
-            chrome.header = header.response.rect;
+            })
+        });
+    #[cfg(test)]
+    {
+        chrome.header = header.response.rect;
+    }
+    #[cfg(not(test))]
+    let _ = header;
+    if jump == SettingsJump::ModeChange {
+        set_advanced_mode(ui.ctx(), advanced);
+        *sections = [0; 4];
+        *anchors = [0; 4];
+        if !advanced && *tab == 2 {
+            *tab = 0;
         }
-        #[cfg(not(test))]
-        let _ = header;
     }
     let tabs = egui::Frame::NONE
         .fill(CARD)
@@ -1531,19 +1564,14 @@ pub(super) fn render(
         .inner_margin(3)
         .show(ui, |ui| {
             ui.push_id("settings-tabs", |ui| {
-                let visible_tabs: &[(usize, &str)] = if advanced {
-                    &[(0, "General"), (1, "Downloads"), (2, "Rules"), (3, "Tools")]
-                } else {
-                    &[(0, "General"), (1, "Downloads"), (3, "Tools")]
-                };
-                // The mode control shares this row even at the minimum height.
-                let count = visible_tabs.len() + 1;
+                let visible_tabs = [(0, "General"), (1, "Downloads"), (2, "Rules"), (3, "Tools")];
+                let count = visible_tabs.len();
                 let share = ((ui.available_width()
                     - (count - 1) as f32 * ui.spacing().item_spacing.x)
                     / count as f32)
                     .floor();
                 ui.horizontal(|ui| {
-                    for &(index, label) in visible_tabs {
+                    for (index, label) in visible_tabs {
                         let selected = *tab == index;
                         let response = ui
                             .add_sized(
@@ -1564,31 +1592,29 @@ pub(super) fn render(
                         {
                             response.request_focus();
                         }
-                        if response.clicked() {
-                            *tab = index;
-                        }
-                    }
-                    let label = if advanced { "Everyday" } else { "Advanced" };
-                    if ui
-                        .add_sized(
-                            [share, ui.spacing().interact_size.y],
-                            egui::Button::new(label).truncate(),
-                        )
-                        .on_hover_text(if advanced {
-                            "Show everyday settings"
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::SelectableLabel,
+                                true,
+                                selected,
+                                label,
+                            )
+                        });
+                        let help = if index == 2 && !advanced {
+                            "Open site rules and switch to Advanced"
                         } else {
-                            "Show advanced settings, including site rules"
-                        })
-                        .clicked()
-                    {
-                        advanced = !advanced;
-                        set_advanced_mode(ui.ctx(), advanced);
-                        *sections = [0; 4];
-                        *anchors = [0; 4];
-                        if !advanced && *tab == 2 {
-                            *tab = 0;
+                            label
+                        };
+                        if response.on_hover_text(help).clicked() {
+                            *tab = index;
+                            if index == 2 && !advanced {
+                                advanced = true;
+                                set_advanced_mode(ui.ctx(), true);
+                                *sections = [0; 4];
+                                *anchors = [0; 4];
+                                jump = SettingsJump::ModeChange;
+                            }
                         }
-                        jump = SettingsJump::ModeChange;
                     }
                 });
             });
@@ -1600,7 +1626,7 @@ pub(super) fn render(
     #[cfg(not(test))]
     let _ = tabs;
     for operation in operations.into_iter().flatten() {
-        compact_progress(ui, operation);
+        compact_progress(ui, operation, compact);
     }
     let labels = SECTIONS[*tab];
     let available_sections = visible_sections(*tab, s, advanced);
@@ -1609,15 +1635,15 @@ pub(super) fn render(
         anchors[*tab] = 0;
     }
     let old_section = sections[*tab];
-    if !compact || *tab == 2 {
+    if *tab == 2 {
         let navigation = egui::Frame::NONE
             .fill(WELL)
             .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
             .corner_radius(RADIUS)
-            .inner_margin(if compact { 2 } else { 6 })
+            .inner_margin(2)
             .show(ui, |ui| {
-                ui.push_id("settings-section-navigation", |ui| {
-                    if *tab == 2
+                ui.push_id("settings-rules-navigation", |ui| {
+                    if !compact
                         && ui.available_height()
                             >= 300.0
                                 * (ui.text_style_height(&egui::TextStyle::Body) / 14.0).max(1.0)
@@ -1625,12 +1651,33 @@ pub(super) fn render(
                         rules_navigation(ui, &mut sections[*tab]);
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new("Jump to").small().color(TEXT_FAINT));
-                            let options: Vec<_> = available_sections
-                                .iter()
-                                .map(|&index| (index, labels[index]))
-                                .collect();
-                            paged_choice(ui, "section", &mut sections[*tab], &options);
+                            let index = sections[*tab];
+                            let width = remaining_after_button(ui, "Next group");
+                            if navigation_button(ui, index > 0, "Back", "Previous rule group")
+                                .clicked()
+                            {
+                                sections[*tab] = index - 1;
+                            }
+                            let label =
+                                format!("{} · {}/{}", labels[index], index + 1, labels.len());
+                            ui.add_sized(
+                                [
+                                    width.min(remaining_after_button(ui, "Next group")),
+                                    ui.spacing().interact_size.y,
+                                ],
+                                egui::Label::new(&label).truncate(),
+                            )
+                            .on_hover_text(label);
+                            if navigation_button(
+                                ui,
+                                index + 1 < labels.len(),
+                                "Next group",
+                                "Next rule group",
+                            )
+                            .clicked()
+                            {
+                                sections[*tab] = index + 1;
+                            }
                         });
                     }
                 });
@@ -1801,31 +1848,34 @@ pub(super) fn render(
     let _ = card;
     ui.ctx()
         .data_mut(|data| data.insert_temp(focus_cache, rendered_rows));
-    let footer = footer_frame.show(ui, |ui| {
-        ui.push_id("settings-page-navigation", |ui| {
-            ui.horizontal(|ui| {
-                if navigation_button(ui, page > 0, "Previous", "Previous Page").clicked() {
-                    anchors[*tab] = plan[page - 1].start;
-                }
-                let width = remaining_after_button(ui, "Next");
-                ui.add_sized(
-                    [width, footer_control],
-                    egui::Label::new(format!("Page {} of {}", page + 1, plan.len())).truncate(),
-                );
-                if navigation_button(ui, page + 1 < plan.len(), "Next", "Next Page").clicked() {
-                    anchors[*tab] = plan[page + 1].start;
-                }
-            })
+    if plan.len() > 1 {
+        let footer = footer_frame.show(ui, |ui| {
+            ui.push_id("settings-page-navigation", |ui| {
+                ui.horizontal(|ui| {
+                    if navigation_button(ui, page > 0, "Previous", "Previous Page").clicked() {
+                        anchors[*tab] = plan[page - 1].start;
+                    }
+                    let width = remaining_after_button(ui, "Next");
+                    ui.add_sized(
+                        [width, footer_control],
+                        egui::Label::new(format!("Page {} of {}", page + 1, plan.len())).truncate(),
+                    );
+                    if navigation_button(ui, page + 1 < plan.len(), "Next", "Next Page").clicked() {
+                        anchors[*tab] = plan[page + 1].start;
+                    }
+                })
+            });
         });
-    });
-    #[cfg(test)]
-    {
-        chrome.footer = footer.response.rect;
-        ui.ctx()
-            .data_mut(|data| data.insert_temp(egui::Id::new("settings-chrome"), chrome));
+        #[cfg(test)]
+        {
+            chrome.footer = footer.response.rect;
+        }
+        #[cfg(not(test))]
+        let _ = footer;
     }
-    #[cfg(not(test))]
-    let _ = footer;
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(egui::Id::new("settings-chrome"), chrome));
     close
 }
 

@@ -509,18 +509,35 @@ fn everyday_view_hides_power_controls_but_keeps_custom_formats_and_tool_paths() 
         assert!(!everyday.is_empty() && everyday.len() < advanced.len());
         assert!(everyday.iter().all(|row| advanced.contains(row)));
     }
-    let download_rows = visible_flat_rows(1, &settings, false);
+    let general = visible_flat_rows(0, &settings, false);
     for row in [
-        "folder",
-        "preset",
-        "format",
-        "container",
-        "subtitles",
-        "playlists",
+        "monitor",
+        "action",
+        "startup",
+        "notify-complete",
+        "notify-error",
     ] {
+        assert!(general.iter().any(|(_, value)| *value == row));
+    }
+    for row in ["tray", "dock", "close"] {
+        assert!(!general.iter().any(|(_, value)| *value == row));
+        assert!(flat_rows(0, &settings)
+            .iter()
+            .any(|(_, value)| *value == row));
+    }
+    let download_rows = visible_flat_rows(1, &settings, false);
+    for row in ["folder", "preset", "format", "container", "subtitles"] {
         assert!(download_rows.iter().any(|(_, value)| *value == row));
     }
-    for row in ["extra", "cookies", "hook", "rate"] {
+    for row in [
+        "extra",
+        "cookies",
+        "hook",
+        "rate",
+        "audio-quality",
+        "languages",
+        "playlists",
+    ] {
         assert!(!download_rows.iter().any(|(_, value)| *value == row));
         assert!(flat_rows(1, &settings)
             .iter()
@@ -550,17 +567,13 @@ fn default_tool_paths_fit_together_without_invisible_clear_rows() {
     fixture.settings.ffmpeg_path.clear();
     fixture.draw(size, Vec::new(), 0);
     let frame = fixture.draw(size, Vec::new(), 0);
-    assert!(frame.names.iter().any(|(name, _)| name == "Jump to"));
-    let pages: Vec<_> = frame
-        .names
-        .iter()
-        .filter(|(name, _)| name.starts_with("Page "))
-        .map(|(name, _)| name.as_str())
-        .collect();
+    assert!(frame.names.iter().all(|(name, _)| name != "Jump to"));
     assert!(
-        !pages.is_empty() && pages.iter().all(|page| *page == "Page 1 of 1"),
-        "pages={pages:?}, chrome={:?}",
-        frame.chrome
+        frame
+            .names
+            .iter()
+            .all(|(name, _)| !name.starts_with("Page ")),
+        "a single Settings page needs no pager"
     );
     assert!(frame
         .names
@@ -685,7 +698,9 @@ fn actual_mode_switches_preserve_preferences_and_all_rule_drafts() {
             fixture.draw(size, Vec::new(), progress);
             let initial = fixture.draw(size, Vec::new(), progress);
             assert!(initial.names.iter().any(|(name, _)| name == "Advanced"));
-            assert!(initial.names.iter().all(|(name, _)| name != "Rules"));
+            assert!(initial.names.iter().any(|(name, _)| name == "Everyday"));
+            assert!(initial.names.iter().any(|(name, _)| name == "Rules"));
+            assert!(initial.names.iter().all(|(name, _)| name != "Jump to"));
             fixture.click(size, "Advanced", progress);
             assert!(advanced_mode(&fixture.ctx));
             fixture.draw(size, Vec::new(), progress);
@@ -699,6 +714,28 @@ fn actual_mode_switches_preserve_preferences_and_all_rule_drafts() {
             assert_eq!(fixture.drafts, drafts);
         }
     }
+}
+
+#[test]
+fn rules_can_be_opened_directly_from_everyday_without_editing_preferences() {
+    let size = egui::vec2(480.0, 420.0);
+    let mut fixture = PolishFixture::new();
+    set_advanced_mode(&fixture.ctx, false);
+    let before = serde_json::to_value(&fixture.settings).unwrap();
+    fixture.draw(size, Vec::new(), 0);
+    fixture.click(size, "Rules", 0);
+    assert!(advanced_mode(&fixture.ctx));
+    assert_eq!(fixture.tab, 2);
+    fixture.draw(size, Vec::new(), 0);
+    for index in 1..SECTIONS[2].len() {
+        fixture.click(size, "Next rule group", 0);
+        assert_eq!(fixture.sections[2], index);
+    }
+    for index in (0..SECTIONS[2].len() - 1).rev() {
+        fixture.click(size, "Previous rule group", 0);
+        assert_eq!(fixture.sections[2], index);
+    }
+    assert_eq!(serde_json::to_value(&fixture.settings).unwrap(), before);
 }
 
 #[test]

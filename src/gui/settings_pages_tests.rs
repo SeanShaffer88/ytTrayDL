@@ -930,8 +930,8 @@ fn actual_second_progress_cancel_stays_local_and_disables_repeat_cancel() {
             },
             |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    compact_progress(ui, &mut first);
-                    compact_progress(ui, &mut second);
+                    compact_progress(ui, &mut first, false);
+                    compact_progress(ui, &mut second, false);
                 });
             },
         );

@@ -519,12 +519,17 @@ fn everyday_view_hides_power_controls_but_keeps_custom_formats_and_tool_paths() 
     ] {
         assert!(general.iter().any(|(_, value)| *value == row));
     }
-    for row in ["tray", "dock", "close"] {
+    let advanced = flat_rows(0, &settings);
+    for row in ["tray", "close"] {
         assert!(!general.iter().any(|(_, value)| *value == row));
-        assert!(flat_rows(0, &settings)
-            .iter()
-            .any(|(_, value)| *value == row));
+        assert!(advanced.iter().any(|(_, value)| *value == row));
     }
+    assert!(!general.iter().any(|(_, value)| *value == "dock"));
+    assert_eq!(
+        advanced.iter().any(|(_, value)| *value == "dock"),
+        cfg!(windows),
+        "Docking belongs in Advanced Settings on Windows only"
+    );
     let download_rows = visible_flat_rows(1, &settings, false);
     for row in ["folder", "preset", "format", "container", "subtitles"] {
         assert!(download_rows.iter().any(|(_, value)| *value == row));

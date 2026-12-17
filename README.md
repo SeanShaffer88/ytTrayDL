@@ -98,12 +98,12 @@ quality in **Settings → Downloads**.
 
 1. Paste one or more web links into the large box in the main window.
 2. Check the link count and the displayed default quality.
-3. Click **Queue N Links**, or press **Ctrl+Enter** while editing the box. Or click **Download Now** under the box to start the downloads at once with the same defaults.
+3. Click **Queue downloads**, or press **Ctrl+Enter** while editing the box. Or click **Download now** under the box to start the downloads at once with the same defaults.
 
 **Enter adds a new line. Pasting does not start a download.**
 You can queue up to 100 unique links at once. ytTrayDL uses your download folder,
 quality and other defaults, including quality rules you set for individual sites.
-Choose **Review Options** instead if you want to choose options for each link.
+Choose **Review options** instead if you want to choose options for each link.
 
 Use **Paste** to append text from your clipboard. **Clear** empties the box;
 **Undo Clear** restores that draft while the box is still empty. This backup stays

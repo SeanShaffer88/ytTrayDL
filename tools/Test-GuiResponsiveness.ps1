@@ -26,7 +26,7 @@ try {
  $data=Join-Path $root 'ytTrayDL-data';$null=New-Item -ItemType Directory -Path $data
  Copy-Item -LiteralPath $binSource -Destination (Join-Path $data 'bin') -Recurse
  $exe=Join-Path $root 'yttraydl.exe';Copy-Item -LiteralPath $source -Destination $exe;Set-Content (Join-Path $root 'portable.txt') ''
- $settings=@{monitoring_enabled=$false;start_with_windows=$false;subscriptions=@();watch_interval_mins=0;close_action='exit';tray_icon_visible=$true;download_folder=(Join-Path $root ('downloads/'+('original-long-folder-name/'*4)));notify_on_complete=$false;notify_on_error=$false;notify_on_auto_start=$false;filename_template='original-benchmark-template';ytdlp_path='';ffmpeg_path=''}
+ $settings=@{monitoring_enabled=$false;dock_main_panel=$false;start_with_windows=$false;subscriptions=@();watch_interval_mins=0;close_action='exit';tray_icon_visible=$true;download_folder=(Join-Path $root ('downloads/'+('original-long-folder-name/'*4)));notify_on_complete=$false;notify_on_error=$false;notify_on_auto_start=$false;filename_template='original-benchmark-template';ytdlp_path='';ffmpeg_path=''}
  $settings|ConvertTo-Json|Set-Content (Join-Path $data 'settings.json') -Encoding utf8NoBOM
  $result.app=@{source=$source;sha256=(Get-FileHash $source).Hash;profile=$root}
  Add-Type -Path (Join-Path $PSScriptRoot 'field-gui/Native.cs')

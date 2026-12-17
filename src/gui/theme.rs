@@ -1,56 +1,49 @@
 //! Shared palette, icon and egui theme.
 
-/// Accent (0.16.0 calm pass): deeper and less saturated than
-/// the old bright red. It marks focus, selection and status
+/// Crimson accent for marks that must remain readable on charcoal. It marks focus, selection and status
 /// only; it never fills a large surface.
-pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xDE, 0x5A, 0x4E);
-pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(0x2C, 0x17, 0x15);
+pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xD2, 0x67, 0x7C);
+pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(0x32, 0x15, 0x1D);
 /// Soft accent fills (0.16.0): primary buttons and selected
 /// chips use these quiet red-tinted surfaces with a thin
-/// ACCENT_STROKE outline and cream text, not a solid accent
-/// fill. Cream text on either fill passes body contrast.
-pub const ACCENT_SOFT_TOP: egui::Color32 = egui::Color32::from_rgb(0x46, 0x28, 0x24);
-pub const ACCENT_SOFT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x36, 0x1F, 0x1D);
+/// ACCENT_STROKE outline and neutral text, not a solid accent
+/// fill. Neutral text on either fill passes body contrast.
+pub const ACCENT_SOFT_TOP: egui::Color32 = egui::Color32::from_rgb(0x55, 0x24, 0x31);
+pub const ACCENT_SOFT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x42, 0x1A, 0x25);
 /// Thin outline for soft accent surfaces (0.16.0).
-pub const ACCENT_STROKE: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x4A, 0x42);
-pub const PANEL_BG: egui::Color32 = egui::Color32::from_rgb(0x1D, 0x20, 0x21);
-pub const HAIRLINE: egui::Color32 = egui::Color32::from_rgb(0x3C, 0x38, 0x36);
-pub const TEXT_INVERSE: egui::Color32 = egui::Color32::from_rgb(0x1D, 0x20, 0x21);
-pub const TEXT: egui::Color32 = egui::Color32::from_rgb(0xEB, 0xDB, 0xB2);
-pub const TEXT_DIM: egui::Color32 = egui::Color32::from_rgb(0xD5, 0xC4, 0xA1);
-pub const TEXT_FAINT: egui::Color32 = egui::Color32::from_rgb(0xA8, 0x99, 0x84);
-pub const OK_GREEN: egui::Color32 = egui::Color32::from_rgb(0xB8, 0xBB, 0x26);
+pub const ACCENT_STROKE: egui::Color32 = egui::Color32::from_rgb(0xA0, 0x4C, 0x5F);
+pub const PANEL_BG: egui::Color32 = egui::Color32::from_rgb(0x20, 0x21, 0x25);
+pub const HAIRLINE: egui::Color32 = egui::Color32::from_rgb(0x3D, 0x40, 0x46);
+pub const TEXT_INVERSE: egui::Color32 = egui::Color32::from_rgb(0x20, 0x21, 0x25);
+pub const TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0xF3, 0xF5);
+pub const TEXT_DIM: egui::Color32 = egui::Color32::from_rgb(0xCB, 0xCD, 0xD3);
+pub const TEXT_FAINT: egui::Color32 = egui::Color32::from_rgb(0xAB, 0xAE, 0xB8);
+pub const OK_GREEN: egui::Color32 = egui::Color32::from_rgb(0x85, 0xC4, 0x9B);
 /// Card fill: panels-within-the-panel (0.5.0 polish pass).
 pub const CARD: egui::Color32 = egui::Color32::from_rgb(0x28, 0x28, 0x28);
 /// Control fill at rest / on hover (0.5.0; the rest fill is
 /// CARD2 since 0.6.0 — controls sit one step above the cards).
 pub const CONTROL_BG: egui::Color32 = CARD2;
-pub const CONTROL_BG_HOVER: egui::Color32 = egui::Color32::from_rgb(0x35, 0x32, 0x30);
+pub const CONTROL_BG_HOVER: egui::Color32 = egui::Color32::from_rgb(0x37, 0x39, 0x40);
 /// Raised surface (0.6.0 premium pass): one step lighter than
 /// CARD — buttons, chips, value readouts, anything that sits
 /// ON a card instead of being the card.
-pub const CARD2: egui::Color32 = egui::Color32::from_rgb(0x32, 0x30, 0x2F);
+pub const CARD2: egui::Color32 = egui::Color32::from_rgb(0x2D, 0x2F, 0x35);
 /// Recessed surface (0.6.0): darker than the panel itself —
 /// wells, text fields, the segmented-control track, the panel
 /// footer bar. Depth comes from pairing this with CARD/CARD2.
 pub const WELL: egui::Color32 = egui::Color32::from_rgb(0x17, 0x18, 0x19);
 /// Darker outline for recessed surfaces (0.6.0).
-pub const STROKE_DARK: egui::Color32 = egui::Color32::from_rgb(0x3C, 0x38, 0x36);
+pub const STROKE_DARK: egui::Color32 = egui::Color32::from_rgb(0x3D, 0x40, 0x46);
 /// The 1px light line painted along a card's top edge
 /// (0.6.0) — the cheapest depth cue egui can draw.
-pub const TOP_HIGHLIGHT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x49, 0x45);
+pub const TOP_HIGHLIGHT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x52, 0x5A);
 /// Gradient top for the selected format chip (0.6.0); its
 /// bottom is ACCENT_DARK.
 pub const CHIP_GRAD_TOP: egui::Color32 = ACCENT_SOFT_TOP;
-/// Header-band gradient ends (0.6.0): near-black at the top,
-/// a subtle deep-red tint at the bottom edge.
-pub const BAND_TOP: egui::Color32 = egui::Color32::from_rgb(0x13, 0x12, 0x14);
-pub const BAND_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x1E, 0x16, 0x16);
-pub const BAND_EDGE: egui::Color32 = egui::Color32::from_rgb(0x33, 0x2B, 0x2A);
-/// Status pill colours inside the header band (0.6.0).
 /// Slightly stronger outline than HAIRLINE, for interactive
 /// controls on hover so they read as touchable (0.5.0).
-pub const STROKE_SOFT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x49, 0x45);
+pub const STROKE_SOFT: egui::Color32 = egui::Color32::from_rgb(0x50, 0x52, 0x5A);
 /// Tinted fill for the panel failure banner (0.5.0; was an
 /// inline colour in the panel before).
 pub const DANGER_BG: egui::Color32 = egui::Color32::from_rgb(0x2A, 0x0E, 0x0E);

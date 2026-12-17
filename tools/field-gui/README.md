@@ -8,6 +8,14 @@ menu Settings / Downloads / Exit. The main script requires an explicit executabl
 a new destination and both execution/action acknowledgements. Select only the
 requested scenarios. Its result is lifecycle coverage only. The persistence scenario moves and resizes normal main, Settings and Downloads HWNDs inside the selected workarea, closes/reopens the tool windows, exits/relaunches the same private profile, and compares actual native rectangles plus read-only schema-1 window-state.json geometry/hash evidence. Real second-monitor/DPI changes are outside this host run.
 
+`Invoke-CompactVisualFixture.ps1 -VerifyDockLifecycle` additionally checks
+the work-area corner and default height, then sends the exact owned
+tray-icon left-release notification and an owned WM_CLOSE. It checks that the
+same process and window reopen, at the same bounds, without quitting. This is
+native callback delivery, not a physical Explorer tray click. Select
+**Exit ytTrayDL** explicitly to end the docked run. Without the switch, the
+fixture uses normal-window mode for the 480x420 and 740x610 layout cases.
+
 `Invoke-MediaExit.ps1` additionally requires explicit trusted yt-dlp, ffmpeg,
 Python and an original synthetic fixture directory containing `combined.mp4`.
 It creates a bounded loopback HTTP server. Default mode types its own URL into the actual GUI; explicit `-UseCliUrl` uses the documented URL launch contract instead. It

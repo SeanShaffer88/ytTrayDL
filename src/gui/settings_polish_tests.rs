@@ -165,15 +165,15 @@ impl PolishFixture {
 }
 
 #[test]
-fn real_tab_navigation_preserves_all_45_fields_schema_legacy_and_six_drafts() {
+fn real_tab_navigation_preserves_all_46_fields_schema_legacy_and_six_drafts() {
     for size in [egui::vec2(600.0, 640.0), egui::vec2(480.0, 420.0)] {
         for progress in 0..=2 {
             let mut fixture = PolishFixture::new();
             let before = serde_json::to_value(&fixture.settings).unwrap();
             assert_eq!(
                 before.as_object().unwrap().len(),
-                47,
-                "45 active fields plus schema/legacy"
+                48,
+                "46 active fields plus schema/legacy"
             );
             let drafts = fixture.drafts.clone();
             fixture.draw(size, Vec::new(), progress);

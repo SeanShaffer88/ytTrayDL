@@ -267,6 +267,19 @@ pub fn restore_window_geometry(
     }
 }
 
+/// Anchor the owned Windows main window without activating it.
+pub fn dock_main_panel(initial: bool, cursor: Option<(i32, i32)>) -> bool {
+    #[cfg(windows)]
+    {
+        windows_impl::dock_main_panel(initial, cursor)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (initial, cursor);
+        false
+    }
+}
+
 /// Align an auxiliary window to the main window once, clamped to its work area.
 pub fn align_tool_window(window: crate::window_geometry::ToolWindow) -> bool {
     #[cfg(windows)]

@@ -41,6 +41,36 @@ impl WindowGeometry {
         }
     }
 
+    /// Default to a 520-point-wide panel occupying half the work area.
+    /// Later resizes keep their current outer size, with the corner anchored.
+    pub fn tray_panel(self, work: [i32; 4], frame: [i32; 2], initial: bool) -> Self {
+        let scale = |points: i32| ((points * self.dpi as i32 + 48) / 96).max(1);
+        let inset = scale(12);
+        let width = work[2].saturating_sub(work[0]);
+        let height = work[3].saturating_sub(work[1]);
+        if width <= 0 || height <= 0 {
+            return self;
+        }
+        let max_width = (width - 2 * inset).max(1);
+        let max_height = (height - 2 * inset).max(1);
+        let (w, h) = if initial {
+            (
+                scale(520) + frame[0],
+                (height / 2).max(scale(420) + frame[1]),
+            )
+        } else {
+            (self.width, self.height)
+        };
+        Self {
+            x: i32::MAX,
+            y: i32::MAX,
+            width: w.clamp(1, max_width),
+            height: h.clamp(1, max_height),
+            ..self
+        }
+        .clamped(work, inset)
+    }
+
     /// Align a tool window with the main window while retaining its own size.
     /// Oversized or edge-adjacent windows are kept reachable in the work area.
     pub fn aligned_to(self, main: Self, work: [i32; 4], inset: i32) -> Self {
@@ -159,6 +189,40 @@ mod client_capacity_tests {
         let aligned = tool.aligned_to(edge, [-1000, 0, 0, 900], 12);
         assert_eq!((aligned.x, aligned.y), (-712, 288));
         assert_eq!((aligned.width, aligned.height), (700, 600));
+    }
+
+    #[test]
+    fn tray_panel_size_and_anchor_follow_work_area_and_dpi() {
+        use super::WindowGeometry;
+        let initial = WindowGeometry {
+            x: 20,
+            y: 80,
+            width: 740,
+            height: 610,
+            dpi: 96,
+        };
+        let normal = initial.tray_panel([0, 0, 1920, 1040], [16, 39], true);
+        assert_eq!(
+            (normal.x, normal.y, normal.width, normal.height),
+            (1372, 508, 536, 520)
+        );
+        let left = WindowGeometry {
+            dpi: 192,
+            ..initial
+        }
+        .tray_panel([-1280, 0, 0, 720], [32, 78], true);
+        assert_eq!((left.x + left.width, left.y + left.height), (-24, 696));
+        assert_eq!(left.height, 672);
+        let resized = WindowGeometry {
+            width: 700,
+            height: 480,
+            ..normal
+        }
+        .tray_panel([0, 0, 1920, 1040], [16, 39], false);
+        assert_eq!(
+            (resized.x, resized.y, resized.width, resized.height),
+            (1208, 548, 700, 480)
+        );
     }
 
     #[test]

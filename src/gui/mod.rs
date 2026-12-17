@@ -2,7 +2,7 @@
 //! (the root viewport, hidden until asked for), and the viewports
 //! implemented in `gui_windows` (popup, settings, downloads, toasts).
 //!
-//! Shared dark theme uses FluentGruv's warm surfaces and red accent.
+//! Shared dark theme uses charcoal surfaces and a crimson accent.
 //! Broader light-theme, DPI and accessibility validation remain in progress.
 
 mod converter_window;
@@ -594,6 +594,8 @@ pub struct App {
     last_settings_check: Instant,
     window_geometries: WindowGeometries,
     window_geometry_ready: [bool; 4],
+    dock_ready: bool,
+    dock_cursor: Option<(i32, i32)>,
     tool_window_aligned: [bool; 6],
     window_geometry_dirty: bool,
     last_geometry_save: Instant,
@@ -665,6 +667,10 @@ impl App {
 
     /// Restore each persistent window once per opening. Capture only visible
     /// normal bounds, before close/hide intent changes native visibility.
+    fn tray_panel_docked(&self) -> bool {
+        cfg!(windows) && self.settings.dock_main_panel
+    }
+
     fn maintain_window_geometry(&mut self, force: bool) {
         for kind in [
             WindowKind::Main,
@@ -673,6 +679,9 @@ impl App {
             WindowKind::About,
         ] {
             let index = kind.index();
+            if matches!(kind, WindowKind::Main) && self.tray_panel_docked() {
+                continue; // do not overwrite the saved normal-window bounds
+            }
             let open = match kind {
                 WindowKind::Main => self.show_panel,
                 WindowKind::Settings => self.show_settings,
@@ -821,6 +830,8 @@ impl App {
             last_settings_check: Instant::now(),
             window_geometries: WindowGeometries::load(),
             window_geometry_ready: [false; 4],
+            dock_ready: false,
+            dock_cursor: None,
             tool_window_aligned: [false; 6],
             window_geometry_dirty: false,
             last_geometry_save: Instant::now(),
@@ -1401,6 +1412,7 @@ impl App {
     pub fn begin_panel_hide(&mut self) {
         self.show_settings = false;
         self.show_panel = false;
+        self.dock_cursor = None;
     }
 
     /// Hide EVERYTHING — panel and tray icon — while the app keeps
@@ -2207,22 +2219,28 @@ impl App {
         // are installed, so no event can arrive twice.
         let mut icon_events: Vec<TrayIconEvent> = Vec::new();
         let mut menu_events: Vec<tray_icon::menu::MenuEvent> = Vec::new();
-        if let Some(rx) = &self.tray_event_rx {
-            while let Ok(ev) = rx.try_recv() {
-                match ev {
-                    TrayUiEvent::Icon(e) => icon_events.push(e),
-                    TrayUiEvent::Menu(e) => menu_events.push(e),
-                    TrayUiEvent::WindowToggled(visible) => {
-                        // Adopt the handler's OS-level toggle
-                        // (0.2.8) so app state and the real
-                        // window can never diverge.
-                        TRAY_DRAINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        self.show_panel = visible;
-                        if visible {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                        }
-                        yttraydl::diag_log(&format!("tray toggle adopted: panel={visible}"));
+        while let Some(ev) = self
+            .tray_event_rx
+            .as_ref()
+            .and_then(|rx| rx.try_recv().ok())
+        {
+            match ev {
+                TrayUiEvent::Icon(e) => icon_events.push(e),
+                TrayUiEvent::Menu(e) => menu_events.push(e),
+                TrayUiEvent::WindowToggled(visible) => {
+                    // Adopt the handler's OS-level toggle
+                    // (0.2.8) so app state and the real
+                    // window can never diverge.
+                    TRAY_DRAINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if visible {
+                        self.show_panel = true;
+                        self.dock_cursor =
+                            platform::cursor_position().map(|(x, y)| (x as i32, y as i32));
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    } else {
+                        self.begin_panel_hide();
                     }
+                    yttraydl::diag_log(&format!("tray toggle adopted: panel={visible}"));
                 }
             }
         }
@@ -2243,12 +2261,16 @@ impl App {
                 ..
             } = ev
             {
-                // Single click OPENS the window (SEAN, 0.2.3) —
-                // it used to toggle, which read as randomness
-                // combined with the left-click menu popup.
-                yttraydl::diag_log("tray icon left-click: opening window");
-                self.show_panel = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                // The native window was not ready. Keep the same toggle
+                // semantics in the app-state fallback.
+                if self.show_panel {
+                    self.begin_panel_hide();
+                } else {
+                    self.show_panel = true;
+                    self.dock_cursor =
+                        platform::cursor_position().map(|(x, y)| (x as i32, y as i32));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
             }
         }
         for ev in menu_events {
@@ -2477,30 +2499,35 @@ impl eframe::App for App {
                 .show(ctx, |ui| {
                     self.panel_ui(ui);
                 });
-            self.restore_new_window_geometry(WindowKind::Main);
+            if self.tray_panel_docked() {
+                if platform::dock_main_panel(!self.dock_ready, self.dock_cursor) {
+                    self.dock_ready = true;
+                    self.dock_cursor = None;
+                }
+            } else {
+                if self.dock_ready {
+                    self.window_geometry_ready[WindowKind::Main.index()] = false;
+                }
+                self.dock_ready = false;
+                self.dock_cursor = None;
+                self.restore_new_window_geometry(WindowKind::Main);
+            }
             if ctx.input(|i| i.viewport().close_requested()) && !self.exit_requested {
-                // Closing the main window is a choice, not a
-                // reflex: the user's saved CloseAction decides
-                // (Ask = show the choice dialog). See
-                // `close_choice_ui` in gui_windows.
-                //
-                // Field fix (0.2.2): an unanswered close request
-                // closes the window anyway — egui only holds it
-                // open when the app sends `CancelClose` in
-                // response. The 0.2.0/0.2.1 code reacted (opened
-                // the dialog, hid the panel…) but never vetoed,
-                // so the X button simply exited the app. Every
-                // non-exit action now vetoes first, then acts.
-                // (Exit is the one action that wants the close —
-                // and it ends the process itself, deterministically.)
+                // The dock behaves like a tray popup. Outside the dock,
+                // the existing Close Action preference still applies.
+                let close_action = if self.tray_panel_docked() && !self.tray_failed {
+                    CloseAction::Tray
+                } else {
+                    self.settings.close_action
+                };
                 let veto = matches!(
-                    self.settings.close_action,
+                    close_action,
                     CloseAction::Ask | CloseAction::Tray | CloseAction::Taskbar | CloseAction::Hide
                 );
                 if veto {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 }
-                match self.settings.close_action {
+                match close_action {
                     CloseAction::Ask => self.confirm_close = true,
                     CloseAction::Exit => self.exit_requested = true,
                     CloseAction::Tray => self.begin_panel_hide(),

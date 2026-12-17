@@ -833,6 +833,69 @@ pub fn restore_window_geometry(
     set_normal_geometry(hwnd, restored.clamped(work, inset), true)
 }
 
+/// Anchor the exact owned normal main window to its monitor's work area.
+pub fn dock_main_panel(initial: bool, cursor: Option<(i32, i32)>) -> bool {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, IsIconic, IsZoomed};
+    let Some(hwnd) = find_owned_window("ytTrayDL") else {
+        return false;
+    };
+    // SAFETY: these calls only inspect the named key and the borrowed HWND.
+    if unsafe { IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 } {
+        return true;
+    }
+    if !initial && unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } < 0 {
+        return true; // let Windows finish interactive moves and resizes first
+    }
+    if let Some((x, y)) = cursor {
+        // SAFETY: monitor queries accept the point by value and only read hwnd.
+        let different = unsafe {
+            MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST)
+                != MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+        };
+        if different {
+            if let Some(current) = native_geometry(hwnd) {
+                // Crossing the monitor boundary lets Windows update native DPI.
+                let _ = set_normal_geometry(
+                    hwnd,
+                    crate::window_geometry::WindowGeometry {
+                        x: x.saturating_sub(current.width / 2),
+                        y: y.saturating_sub(current.height / 2),
+                        ..current
+                    },
+                    false,
+                );
+            }
+        }
+    }
+    let Some(current) = native_geometry(hwnd) else {
+        return false;
+    };
+    let Some(work) = work_area(hwnd) else {
+        return false;
+    };
+    // SAFETY: RECT is initialized and passed as a writable out parameter.
+    let mut client: RECT = unsafe { std::mem::zeroed() };
+    if unsafe { GetClientRect(hwnd, &mut client) } == 0 {
+        return false;
+    }
+    let frame = [
+        (current.width - (client.right - client.left)).max(0),
+        (current.height - (client.bottom - client.top)).max(0),
+    ];
+    let wanted = current.tray_panel(work, frame, initial);
+    wanted == current
+        || set_normal_geometry(
+            hwnd,
+            wanted,
+            wanted.width != current.width || wanted.height != current.height,
+        )
+}
+
 pub fn align_tool_window(window: crate::window_geometry::ToolWindow) -> bool {
     let Some(main) = find_owned_window("ytTrayDL") else {
         return false;

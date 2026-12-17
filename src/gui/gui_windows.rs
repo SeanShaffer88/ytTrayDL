@@ -73,23 +73,20 @@ fn panel_regions(full: egui::Rect, header_bottom: f32) -> (egui::Rect, egui::Rec
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MainAction {
-    Downloads,
+    EditDefaults,
     OutputFolder,
-    Settings,
     LocalTools,
     Player,
     Tags,
     Encoder,
 }
 
-const MAIN_ACTIONS: [(MainAction, &str); 4] = [
-    (MainAction::Downloads, "Downloads"),
-    (MainAction::OutputFolder, "Output Folder"),
-    (MainAction::Settings, "Settings"),
-    (MainAction::LocalTools, "Local tools…"),
+const MAIN_ACTIONS: [(MainAction, &str); 2] = [
+    (MainAction::OutputFolder, "Open folder"),
+    (MainAction::LocalTools, "Local tools"),
 ];
 
-/// Core actions stay visible; local-media windows are optional, separate tools.
+/// Keep media utilities behind one menu, separate from link submission.
 fn main_navigation_buttons(
     ui: &mut egui::Ui,
 ) -> (Vec<(MainAction, egui::Response)>, Option<MainAction>) {
@@ -98,56 +95,49 @@ fn main_navigation_buttons(
     let height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(32.0);
-    let width = ((ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0)
-        .floor()
-        .max(1.0);
-    ui.horizontal(|ui| {
-        for &(action, label) in &MAIN_ACTIONS {
-            let response = ui
-                .push_id(("main-action", action as u8), |ui| {
-                    ui.add_sized([width, height], egui::Button::new(label).truncate())
-                })
-                .inner
-                .on_hover_text(if action == MainAction::LocalTools {
-                    "Optional local-media tools"
-                } else {
-                    label
+    for &(action, label) in &MAIN_ACTIONS {
+        let response = ui
+            .push_id(("main-action", action as u8), |ui| {
+                ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, height)))
+            })
+            .inner
+            .on_hover_text(if action == MainAction::LocalTools {
+                "Optional local-media tools"
+            } else {
+                label
+            });
+        if action == MainAction::LocalTools {
+            egui::Popup::menu(&response)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(|ui| {
+                    ui.set_min_width(240.0);
+                    ui.label(egui::RichText::new("Optional local tools").strong());
+                    if ui.button("Player").clicked() {
+                        local_action = Some(MainAction::Player);
+                        ui.close();
+                    }
+                    ui.label(
+                        egui::RichText::new(
+                            "Separate ffplay required; interactive controls unverified.",
+                        )
+                        .small(),
+                    );
+                    if ui.button("Lyrics & Tags").clicked() {
+                        local_action = Some(MainAction::Tags);
+                        ui.close();
+                    }
+                    if ui.button("Video Encoder").clicked() {
+                        local_action = Some(MainAction::Encoder);
+                        ui.close();
+                    }
+                    ui.label(
+                        egui::RichText::new("Hardware encoding is experimental and unverified.")
+                            .small(),
+                    );
                 });
-            if action == MainAction::LocalTools {
-                egui::Popup::menu(&response)
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                    .show(|ui| {
-                        ui.set_min_width(240.0);
-                        ui.label(egui::RichText::new("Optional local tools").strong());
-                        if ui.button("Player").clicked() {
-                            local_action = Some(MainAction::Player);
-                            ui.close();
-                        }
-                        ui.label(
-                            egui::RichText::new(
-                                "Separate ffplay required; interactive controls unverified.",
-                            )
-                            .small(),
-                        );
-                        if ui.button("Lyrics & Tags").clicked() {
-                            local_action = Some(MainAction::Tags);
-                            ui.close();
-                        }
-                        if ui.button("Video Encoder").clicked() {
-                            local_action = Some(MainAction::Encoder);
-                            ui.close();
-                        }
-                        ui.label(
-                            egui::RichText::new(
-                                "Hardware encoding is experimental and unverified.",
-                            )
-                            .small(),
-                        );
-                    });
-            }
-            buttons.push((action, response));
         }
-    });
+        buttons.push((action, response));
+    }
     (buttons, local_action)
 }
 
@@ -163,6 +153,13 @@ fn missing_tool(ready: bool, ytdlp: bool, ffmpeg: bool) -> Option<ToolFamily> {
     } else {
         None
     }
+}
+
+struct MainStatus<'a> {
+    tools: &'a str,
+    quality: &'a str,
+    folder: &'a str,
+    missing: Option<ToolFamily>,
 }
 
 struct MainControls {
@@ -238,24 +235,19 @@ fn main_controls(
     draft: &mut MainInput,
     monitoring: &mut bool,
     auto: &mut bool,
-    status: &str,
-    defaults: &str,
-    missing: Option<ToolFamily>,
+    display: MainStatus<'_>,
 ) -> MainControls {
     ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
     let button_height = (ui.text_style_height(&egui::TextStyle::Button)
         + 2.0 * ui.spacing().button_padding.y)
         .max(30.0);
     let line = ui.text_style_height(&egui::TextStyle::Body);
-    let nav_height = button_height.max(32.0);
-    // Reserve one extra button row for Download Now under the editor.
-    let reserve = nav_height + 3.0 * button_height + 5.0 * line + 43.0 + 42.0 + 8.0;
-    let editor_height = (ui.available_height() - reserve).max(3.0 * line);
+    let editor_height = (3.0 * line + 16.0).max(58.0);
     let mut paste = false;
     let mut clear = false;
     let mut undo_clear = false;
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Paste Links").strong());
+        ui.label(egui::RichText::new("Add links").strong());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             undo_clear = ui
                 .add_enabled(draft.can_undo_clear(), egui::Button::new("Undo Clear"))
@@ -289,7 +281,7 @@ fn main_controls(
                     let response = ui.add(
                         egui::TextEdit::multiline(&mut draft.text)
                             .id(input_id)
-                            .hint_text("Paste one link per line, or several links together…")
+                            .hint_text("Paste video or audio links here")
                             .desired_rows(3)
                             .min_size(egui::vec2(0.0, editor_height))
                             .char_limit(yttraydl::url_detect::MAX_BATCH_BYTES)
@@ -319,127 +311,103 @@ fn main_controls(
         .map(|batch| batch.urls.len())
         .unwrap_or(0);
     let ready = count > 0;
-    let download_now_button = ui
-        .add_enabled(
-            ready,
-            primary_button("Download Now")
-                .min_size(egui::vec2(ui.available_width(), button_height)),
-        )
-        .on_hover_text("Download every valid link now using your defaults");
-    let mut monitoring_changed = false;
-    let mut auto_changed = false;
-    let mut setup_tools = None;
-    let mut queue_button: Option<egui::Response> = None;
-    let mut review_button: Option<egui::Response> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new("Pasting won’t start a download.").color(TEXT_DIM));
+        ui.label(
+            egui::RichText::new(format!(
+                "{count} valid {} detected",
+                if count == 1 { "link" } else { "links" },
+            ))
+            .strong(),
+        );
+    });
+    let (queue_button, download_now_button, review_button) = ui
+        .horizontal_wrapped(|ui| {
+            let queue = ui
+                .add_enabled(
+                    ready,
+                    primary_button("Queue downloads").min_size(egui::vec2(0.0, button_height)),
+                )
+                .on_hover_text("Queue valid links using your defaults (Ctrl+Enter)");
+            let now = ui
+                .add_enabled(
+                    ready,
+                    egui::Button::new("Download now").min_size(egui::vec2(0.0, button_height)),
+                )
+                .on_hover_text("Download valid links now using your defaults");
+            let review = ui
+                .add_enabled(
+                    ready,
+                    egui::Button::new("Review options").min_size(egui::vec2(0.0, button_height)),
+                )
+                .on_hover_text("Choose quality and options for each link before downloading");
+            (queue, now, review)
+        })
+        .inner;
+    let message = draft.feedback.clone().or_else(|| match &draft.preview {
+        Ok(batch) if batch.invalid_line_count > 0 || batch.duplicate_count > 0 => Some(format!(
+            "{} invalid lines kept · {} duplicate links ignored",
+            batch.invalid_line_count, batch.duplicate_count
+        )),
+        Err(error) => Some(error.to_string()),
+        _ => None,
+    });
+    if let Some(message) = message {
+        ui.add(egui::Label::new(&message).truncate())
+            .on_hover_text(message);
+    }
+    let mut edit_defaults = None;
     egui::Frame::NONE
         .fill(CARD)
         .stroke(egui::Stroke::new(1.0_f32, HAIRLINE))
         .corner_radius(RADIUS)
-        .inner_margin(egui::Margin::symmetric(10, 5))
+        .inner_margin(egui::Margin::symmetric(10, 4))
         .show(ui, |ui| {
-            ui.add(egui::Label::new(format!("Defaults: {defaults}")).truncate())
-                .on_hover_text(format!(
-                    "Defaults: {defaults}. Domain quality pins still apply."
-                ));
-            let mut queue_button_inner = None;
-            let mut review_button_inner = None;
             ui.horizontal(|ui| {
-                let label = format!(
-                    "Queue {count} {}",
-                    if count == 1 { "Link" } else { "Links" }
-                );
-                queue_button_inner = Some(
-                    ui.add_enabled(ready, primary_button(&label))
-                        .on_hover_text("Queue every valid link using your defaults (Ctrl+Enter)"),
-                );
-                review_button_inner = Some(
-                    ui.add_enabled(ready, egui::Button::new("Review Options"))
-                        .on_hover_text(
-                            "Choose quality and options for each link before downloading",
-                        ),
-                );
-                ui.label(
-                    egui::RichText::new("Ctrl+Enter")
-                        .small()
-                        .color(ui.visuals().weak_text_color()),
-                );
-            });
-            queue_button = Some(queue_button_inner.unwrap());
-            review_button = Some(review_button_inner.unwrap());
-            let message = draft
-                .feedback
-                .clone()
-                .unwrap_or_else(|| match &draft.preview {
-                    Ok(batch) if batch.invalid_line_count > 0 => format!(
-                        "{count} valid · {} invalid lines kept · {} duplicates",
-                        batch.invalid_line_count, batch.duplicate_count
-                    ),
-                    Ok(batch) if batch.duplicate_count > 0 => format!(
-                        "{count} unique links · {} duplicates ignored",
-                        batch.duplicate_count
-                    ),
-                    Ok(_) if count > 0 => {
-                        format!("{count} of up to 100 links · Ctrl+Enter queues your defaults")
-                    }
-                    Ok(_) => "Enter adds a line · Ctrl+Enter queues your defaults · up to 100 links at a time".into(),
-                    Err(error) => error.to_string(),
-                });
-            ui.add(egui::Label::new(&message).truncate())
-                .on_hover_text(&message);
-            ui.horizontal(|ui| {
-                monitoring_changed = switch(ui, monitoring, "Monitor clipboard")
-                    .on_hover_text("Monitor clipboard for supported links")
-                    .changed();
-                ui.label("Clipboard");
-                auto_changed = switch(ui, auto, "Auto-download copied links")
-                    .on_hover_text("Automatically download copied links using your defaults")
-                    .changed();
-                ui.label("Auto-download");
-            });
-            ui.horizontal(|ui| {
-                let button_width = ui
-                    .painter()
-                    .layout_no_wrap(
-                        "Set up tools".to_owned(),
-                        egui::TextStyle::Button.resolve(ui.style()),
-                        TEXT,
-                    )
-                    .size()
-                    .x
-                    + 2.0 * ui.spacing().button_padding.x
-                    + 4.0;
-                let status_width = if missing.is_some() {
-                    ui.available_width() - button_width - ui.spacing().item_spacing.x
-                } else {
-                    ui.available_width()
-                };
+                let edit = ui
+                    .button("Edit defaults")
+                    .on_hover_text("Change the default quality or destination in Settings");
+                edit_defaults = Some((MainAction::EditDefaults, edit));
+                let quality = format!("Quality: {}", display.quality);
+                let folder = format!("Folder: {}", display.folder);
+                let width = ui.available_width();
+                let quality_width = (width * 0.46).min(210.0);
                 ui.add_sized(
-                    [
-                        status_width.max(1.0),
-                        if missing.is_some() { button_height } else { line },
-                    ],
-                    egui::Label::new(egui::RichText::new(status).color(TEXT_DIM)).truncate(),
+                    [quality_width, ui.spacing().interact_size.y],
+                    egui::Label::new(&quality).truncate(),
                 )
-                .on_hover_text(status);
-                if missing.is_some()
-                    && ui
-                        .add_sized(
-                            [button_width, button_height],
-                            egui::Button::new("Set up tools"),
-                        )
-                        .on_hover_text("Choose an existing copy or install the missing media tool")
-                        .clicked()
-                {
-                    setup_tools = missing;
-                }
+                .on_hover_text(quality);
+                ui.add(egui::Label::new(&folder).truncate())
+                    .on_hover_text(folder);
             });
         });
-    let queue_button = queue_button.unwrap();
-    let review_button = review_button.unwrap();
+    let mut monitoring_changed = false;
+    let mut auto_changed = false;
+    let mut setup_tools = None;
+    let (mut buttons, local_action) = ui
+        .horizontal_wrapped(|ui| {
+            monitoring_changed = switch(ui, monitoring, "Monitor clipboard").changed();
+            ui.label("Clipboard");
+            auto_changed = switch(ui, auto, "Auto-download copied links").changed();
+            ui.label("Auto-download");
+            main_navigation_buttons(ui)
+        })
+        .inner;
+    buttons.extend(edit_defaults);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(display.tools).small().color(TEXT_DIM));
+        if display.missing.is_some()
+            && ui
+                .button("Set up tools")
+                .on_hover_text("Choose an existing copy or install the missing media tool")
+                .clicked()
+        {
+            setup_tools = display.missing;
+        }
+    });
     let queue = (queue_button.clicked() || shortcut) && ready && !rejected_input;
     let download_now = download_now_button.clicked() && ready && !rejected_input;
     let review = review_button.clicked() && !rejected_input;
-    let (buttons, local_action) = main_navigation_buttons(ui);
     MainControls {
         queue,
         download_now,
@@ -567,7 +535,7 @@ fn paint_entry_boundary(ui: &egui::Ui, previous_bottom: Option<f32>) {
 
 #[cfg(test)]
 mod layout_tests {
-    use super::{flexible_title_row, panel_regions, MainInput};
+    use super::{flexible_title_row, panel_regions};
     #[test]
     fn panel_regions_keep_overflow_separate_from_reachable_footer() {
         for size in [
@@ -587,99 +555,6 @@ mod layout_tests {
             // never the footer's hit region.
             assert!(body.height() < 2000.0);
             assert!(!body.intersects(footer));
-        }
-    }
-
-    #[test]
-    fn main_buttons_have_exact_order_and_fit_without_a_scrollbar() {
-        assert_eq!(
-            super::MAIN_ACTIONS.map(|(_, label)| label),
-            ["Downloads", "Output Folder", "Settings", "Local tools…"]
-        );
-        for size in [
-            egui::vec2(600.0, 730.0),
-            egui::vec2(400.0, 500.0),
-            egui::vec2(340.0, 420.0),
-        ] {
-            for status in [
-                "yt-dlp and ffmpeg ready",
-                "Download failed — open Downloads for details",
-                "yt-dlp missing — configure in Settings",
-            ] {
-                let ctx = egui::Context::default();
-                super::super::apply_theme(&ctx);
-                let mut observed = Vec::new();
-                let mut body = egui::Rect::NOTHING;
-                let _ = ctx.run(
-                    egui::RawInput {
-                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
-                        ..Default::default()
-                    },
-                    |ctx| {
-                        egui::CentralPanel::default()
-                            .frame(egui::Frame::NONE)
-                            .show(ctx, |ui| {
-                                (body, _) =
-                                    super::panel_regions(ui.max_rect(), ui.max_rect().top() + 52.0);
-                                let mut child = ui.new_child(
-                                    egui::UiBuilder::new()
-                                        .max_rect(body)
-                                        .layout(egui::Layout::top_down(egui::Align::Min)),
-                                );
-                                child.set_clip_rect(body);
-                                let mut url = MainInput::default();
-                                let mut monitoring = false;
-                                let mut auto = false;
-                                let controls = super::main_controls(
-                                    &mut child,
-                                    &mut url,
-                                    &mut monitoring,
-                                    &mut auto,
-                                    status,
-                                    "Best Video · MP4",
-                                    if status.starts_with("yt-dlp missing") {
-                                        Some(super::ToolFamily::YtDlp)
-                                    } else {
-                                        None
-                                    },
-                                );
-                                observed = controls
-                                    .buttons
-                                    .into_iter()
-                                    .map(|(action, response)| (action, response.rect))
-                                    .collect();
-                            });
-                    },
-                );
-                assert_eq!(
-                    observed
-                        .iter()
-                        .map(|(action, _)| *action)
-                        .collect::<Vec<_>>(),
-                    super::MAIN_ACTIONS
-                        .iter()
-                        .map(|(action, _)| *action)
-                        .collect::<Vec<_>>()
-                );
-                for (action, rect) in &observed {
-                    assert!(
-                        body.expand(0.01).contains_rect(*rect),
-                        "{size:?} / {status}: {action:?} at {rect:?} outside {body:?}; right delta={:.8}",rect.right()-body.right()
-                    );
-                }
-                for (_, rect) in &observed {
-                    assert!(
-                        rect.height() <= 40.0,
-                        "navigation must not stretch to fill the editor"
-                    );
-                }
-                for pair in observed.windows(2) {
-                    assert!(pair[1].1.top() >= pair[0].1.top());
-                    if pair[1].1.top() == pair[0].1.top() {
-                        assert!(pair[1].1.left() > pair[0].1.left());
-                    }
-                }
-            }
         }
     }
 
@@ -972,6 +847,42 @@ mod layout_tests {
     }
 }
 
+fn downloads_header(ui: &mut egui::Ui) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Downloads").size(25.0).strong());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let response = ui.add_sized([34.0, 34.0], egui::Button::new(""));
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Settings")
+            });
+            paint_icon(
+                ui.painter(),
+                IconKind::Settings,
+                response.rect.center(),
+                1.0,
+                TEXT,
+                TEXT,
+            );
+            paint_focus_ring_for_field(ui, &response);
+            response.on_hover_text("Settings")
+        })
+        .inner
+    })
+    .inner
+}
+
+fn tool_readiness(checking: bool, working: bool, found: bool) -> &'static str {
+    if working {
+        "Setting up"
+    } else if checking {
+        "Checking"
+    } else if found {
+        "Ready"
+    } else {
+        "Not found"
+    }
+}
+
 impl App {
     // ---------------- Control panel (root viewport) ----------------
 
@@ -986,88 +897,48 @@ impl App {
         ui.set_clip_rect(ui.max_rect());
         let full = ui.max_rect();
 
-        // Gradient header band (0.6.0): full-bleed to the
-        // window edges (the root panel frame is margin-free —
-        // see `update`), near-black at the top shading into a
-        // deep-red tint, carrying the logo tile, the title and
-        // the status pill. Fixed height: tile row 42 + pill
-        // row 26 + spacing, inside 10px vertical insets.
-        const BAND_H: f32 = MAIN_HEADER_HEIGHT;
-        let band_rect =
-            egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, full.min.y + BAND_H));
-        let title_rect = egui::Rect::from_min_max(
-            band_rect.min,
-            egui::pos2(band_rect.right(), band_rect.top() + 52.0),
+        let (content_rect, footer_rect) = main_regions(full);
+        let header_rect = egui::Rect::from_min_max(
+            full.min + egui::vec2(12.0, 5.0),
+            egui::pos2(full.right() - 12.0, full.top() + MAIN_HEADER_HEIGHT - 5.0),
         );
-        paint_vertical_gradient(ui.painter(), title_rect, 0.0, BAND_TOP, BAND_BOTTOM);
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(title_rect.left_bottom(), band_rect.right_bottom()),
-            0.0,
-            WELL,
-        );
-        ui.painter().line_segment(
-            [band_rect.left_bottom(), band_rect.right_bottom()],
-            egui::Stroke::new(1.0_f32, BAND_EDGE),
-        );
-        let mut band = ui.new_child(
+        let mut header = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(band_rect.shrink2(egui::vec2(12.0, 6.0)))
+                .max_rect(header_rect)
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
-        band.horizontal(|ui| {
-            // Logo tile: raised dark square, red-tinted
-            // outline, top light edge, the download glyph
-            // drawn (white arrow, red tray line).
-            let (tile, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
-            paint_soft_glow(ui.painter(), tile, 11.0, egui::Color32::BLACK);
-            ui.painter()
-                .rect_filled(tile, 11.0, egui::Color32::from_rgb(0x19, 0x19, 0x1B));
-            ui.painter().rect_stroke(
-                tile,
-                egui::CornerRadius::same(11),
-                egui::Stroke::new(1.0_f32, BAND_EDGE),
-                egui::epaint::StrokeKind::Inside,
-            );
-            paint_top_highlight(ui.painter(), tile, 11.0);
-            paint_icon(
-                ui.painter(),
-                IconKind::Download,
-                tile.center(),
-                1.05,
-                egui::Color32::WHITE,
-                ACCENT,
-            );
-            ui.label(
-                egui::RichText::new("ytTrayDL")
-                    .strong()
-                    .size(18.5)
-                    .color(TEXT),
-            );
-            ui.label(
-                egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).color(TEXT_FAINT),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button("Close")
-                    .on_hover_text("Close this panel. ytTrayDL keeps running in the tray.")
-                    .clicked()
-                {
-                    self.begin_panel_hide();
-                }
-            });
-        });
-        ui.allocate_rect(band_rect, egui::Sense::hover());
+        let gear = downloads_header(&mut header);
+        if gear.clicked() {
+            request_module(ui.ctx(), &mut self.show_settings, "yttraydl-settings");
+        }
 
-        // Fixed layout: the main window never hosts a scrolling body. Dynamic
-        // download/history/saved/tool details live in the Downloads window.
-        let (content_rect, footer_rect) = main_regions(full);
         let mut content = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(content_rect)
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         content.set_clip_rect(content_rect.intersect(ui.clip_rect()));
-        self.panel_body(&mut content);
+        // At short saved window heights the page itself remains scrollable.
+        // Otherwise only the queue scrolls, keeping link entry in reach.
+        if content_rect.height() < 415.0 {
+            egui::ScrollArea::vertical()
+                .id_salt("downloads-short-window")
+                .auto_shrink([false, false])
+                .show(&mut content, |ui| {
+                    self.panel_body(ui);
+                    ui.add_space(8.0);
+                    self.download_list_contents(ui, true);
+                });
+        } else {
+            self.panel_body(&mut content);
+            content.add_space(10.0);
+            egui::ScrollArea::vertical()
+                .id_salt("downloads-main-queue")
+                .auto_shrink([false, false])
+                .show(&mut content, |ui| {
+                    self.download_list_contents(ui, true);
+                });
+        }
         let mut footer = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(footer_rect.shrink2(egui::vec2(12.0, 4.0)))
@@ -1077,36 +948,32 @@ impl App {
     }
 
     fn panel_body(&mut self, ui: &mut egui::Ui) {
-        // Fixed-size status remains bounded regardless of failures or downloads.
-        let status = if self.failure_notice.is_some() {
-            "Download failed — open Downloads for details"
-        } else if self.ytdlp_operation.is_some() || self.ffmpeg_operation.is_some() {
-            "Tool download in progress — open Downloads"
-        } else if !self.tool_status_ready {
-            "Checking media tools…"
-        } else if self.bin.is_some() && self.ffmpeg_ok {
-            "yt-dlp and ffmpeg ready"
-        } else if self.bin.is_none() {
-            "yt-dlp required for downloads"
-        } else {
-            "ffmpeg needed for merging and conversion"
-        };
+        let checking = !self.tool_status_ready;
+        let status = format!(
+            "yt-dlp: {}   ·   ffmpeg: {}",
+            tool_readiness(checking, self.ytdlp_operation.is_some(), self.bin.is_some()),
+            tool_readiness(checking, self.ffmpeg_operation.is_some(), self.ffmpeg_ok),
+        );
         let missing = missing_tool(self.tool_status_ready, self.bin.is_some(), self.ffmpeg_ok);
         let mut monitoring = self.settings.monitoring_enabled;
         let mut auto = self.settings.default_action == DefaultAction::AutoDownload;
-        let defaults = format!(
-            "{} · {}",
+        let quality = format!(
+            "{} / {}",
             self.settings.default_preset.label(),
             self.settings.container.label()
         );
+        let folder = self.settings.download_folder.to_string_lossy().into_owned();
         let controls = main_controls(
             ui,
             &mut self.manual_input,
             &mut monitoring,
             &mut auto,
-            status,
-            &defaults,
-            missing,
+            MainStatus {
+                tools: &status,
+                quality: &quality,
+                folder: &folder,
+                missing,
+            },
         );
         if controls.paste {
             if let Some(text) = platform::current_clipboard_text() {
@@ -1215,9 +1082,15 @@ impl App {
                     request_module(ui.ctx(), &mut self.show_converter, "yttraydl-converter")
                 }
                 MainAction::LocalTools => {}
-                MainAction::Settings => self.show_settings = !self.show_settings,
-                MainAction::Downloads => {
-                    request_module(ui.ctx(), &mut self.show_downloads, "yttraydl-downloads")
+                MainAction::EditDefaults => {
+                    settings_pages::select_download_defaults(
+                        ui.ctx(),
+                        &mut self.settings_tab,
+                        &mut self.settings_sections,
+                        &mut self.settings_anchors,
+                        &self.settings,
+                    );
+                    request_module(ui.ctx(), &mut self.show_settings, "yttraydl-settings");
                 }
                 MainAction::OutputFolder => {
                     let folder = self.settings.download_folder.clone();
@@ -2471,6 +2344,21 @@ type FinishedRow = (
 /// (id, title, url, percent)
 type PausedRow = (u64, String, String, f32);
 
+fn download_section(
+    ui: &mut egui::Ui,
+    collapsed: bool,
+    label: &str,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    if collapsed {
+        egui::CollapsingHeader::new(label)
+            .id_salt(label.split(" (").next().unwrap_or(label))
+            .show(ui, body);
+    } else {
+        premium_card(ui, body);
+    }
+}
+
 impl App {
     pub fn downloads_ui(&mut self, ctx: &egui::Context) {
         if !self.show_downloads {
@@ -2478,6 +2366,65 @@ impl App {
             return;
         }
         let mut open = true;
+        let empty = self.downloads.running_jobs().next().is_none()
+            && self.downloads.queued_jobs().next().is_none()
+            && self.downloads.paused_jobs().is_empty()
+            && self.downloads.finished_jobs().is_empty()
+            && self.history.entries.is_empty();
+        let initial_size = *self.downloads_initial_size.get_or_insert(if empty {
+            [800.0, 360.0]
+        } else {
+            [800.0, 560.0]
+        });
+        let bin_missing = self.bin.is_none();
+        let fetching = self.ytdlp_fetch_rx.is_some();
+        let mut install = false;
+
+        ctx.show_viewport_immediate(
+            egui::ViewportId::from_hash_of("yttraydl-downloads"),
+            egui::ViewportBuilder::default()
+                .with_title("ytTrayDL — Downloads")
+                .with_inner_size(initial_size)
+                .with_min_inner_size([460.0, 360.0]),
+            |ctx, _class| {
+                if ctx.input(|i| i.viewport().close_requested()) {
+                    open = false;
+                }
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    if bin_missing {
+                        ui.label(
+                            egui::RichText::new(
+                                "yt-dlp isn't installed — downloads will wait in the queue.",
+                            )
+                            .color(ACCENT),
+                        );
+                        if ui
+                            .add_enabled(!fetching, egui::Button::new("Install yt-dlp"))
+                            .clicked()
+                        {
+                            install = true;
+                        }
+                        ui.separator();
+                    }
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        self.download_list_contents(ui, false);
+                    });
+                });
+            },
+        );
+
+        self.restore_new_window_geometry(WindowKind::Downloads);
+        self.show_downloads = open;
+        if !open {
+            self.downloads_initial_size = None;
+        }
+        if install {
+            self.start_ytdlp_download();
+        }
+    }
+
+    /// Both entry points use the same job rendering and actions.
+    fn download_list_contents(&mut self, ui: &mut egui::Ui, in_main: bool) {
         // Snapshot everything the closure needs.
         let row_of = |j: &yttraydl::download::Job| -> ActiveRow {
             (
@@ -2535,20 +2482,6 @@ impl App {
             })
             .collect();
         let any_active = !running.is_empty() || !queued.is_empty();
-        let history_entries: Vec<HistoryEntry> = self.history.entries.clone();
-        let empty = running.is_empty()
-            && queued.is_empty()
-            && paused.is_empty()
-            && finished.is_empty()
-            && history_entries.is_empty();
-        let initial_size = *self.downloads_initial_size.get_or_insert(if empty {
-            [800.0, 360.0]
-        } else {
-            [800.0, 560.0]
-        });
-        let bin_missing = self.bin.is_none();
-        let fetching = self.ytdlp_fetch_rx.is_some();
-
         let mut cancel: Option<u64> = None;
         let mut pause_job: Option<u64> = None;
         let mut resume_job: Option<u64> = None;
@@ -2561,213 +2494,369 @@ impl App {
         let mut clear_finished_flag = false;
         let mut retry: Option<(String, Preset)> = None;
         let mut open_target: Option<std::path::PathBuf> = None;
-        let mut install = false;
         let mut clear_history = false;
 
-        ctx.show_viewport_immediate(
-            egui::ViewportId::from_hash_of("yttraydl-downloads"),
-            egui::ViewportBuilder::default()
-                .with_title("ytTrayDL — Downloads")
-                .with_inner_size(initial_size)
-                .with_min_inner_size([460.0, 360.0]),
-            |ctx, _class| {
-                if ctx.input(|i| i.viewport().close_requested()) {
-                    open = false;
-                }
-                egui::CentralPanel::default().show(ctx, |ui| {
-                    if bin_missing {
-                        ui.label(egui::RichText::new("yt-dlp isn't installed — downloads will wait in the queue.").color(ACCENT));
-                        if ui.add_enabled(!fetching, egui::Button::new("Install yt-dlp")).clicked() {
-                            install = true;
-                        }
-                        ui.separator();
+        if !in_main {
+            self.tool_progress_ui(ui);
+            self.download_auxiliary_ui(ui);
+        }
+        premium_card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(section_heading("Queue"));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add_enabled(
+                            any_active || !paused.is_empty(),
+                            egui::Button::new("Cancel all").small(),
+                        )
+                        .on_hover_text(
+                            "Cancel everything queued, paused and running (partial files are kept)",
+                        )
+                        .clicked()
+                    {
+                        cancel_all_flag = true;
                     }
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        self.tool_progress_ui(ui);
-                        self.download_auxiliary_ui(ui);
-                        premium_card(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(section_heading("Active"));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.add_enabled(any_active || !paused.is_empty(), egui::Button::new("✕ Cancel all").small()).on_hover_text("Cancel everything queued, paused and running (partial files are kept)").clicked() {
-                                    cancel_all_flag = true;
-                                }
-                                if ui.add_enabled(!paused.is_empty(), egui::Button::new("▶ Resume all").small()).on_hover_text("Resume every paused download").clicked() {
-                                    resume_all_flag = true;
-                                }
-                                if ui.add_enabled(any_active, egui::Button::new("⏸ Pause all").small()).on_hover_text("Pause every queued and running download (partial files are kept)").clicked() {
-                                    pause_all_flag = true;
-                                }
-                            });
+                    if ui
+                        .add_enabled(!paused.is_empty(), egui::Button::new("Resume all").small())
+                        .on_hover_text("Resume every paused download")
+                        .clicked()
+                    {
+                        resume_all_flag = true;
+                    }
+                    if ui
+                        .add_enabled(any_active, egui::Button::new("Pause all").small())
+                        .on_hover_text(
+                            "Pause every queued and running download (partial files are kept)",
+                        )
+                        .clicked()
+                    {
+                        pause_all_flag = true;
+                    }
+                });
+            });
+            if !any_active && paused.is_empty() {
+                ui.label(
+                    egui::RichText::new(if in_main {
+                        "No active downloads. Paste links above to get started."
+                    } else {
+                        "No active downloads. Add links in the main window."
+                    })
+                    .color(TEXT_DIM),
+                );
+            }
+            let mut previous_active_bottom = None;
+            for (id, title, url, pct, speed, eta, state, _err) in &running {
+                paint_entry_boundary(ui, previous_active_bottom);
+                let mut action_rects = Vec::new();
+                let (title_cell, ()) = flexible_title_row(
+                    ui,
+                    ("running", id),
+                    title,
+                    &format!("{title}\n{url}"),
+                    &["Cancel", "Pause"],
+                    |_| {},
+                    |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if grid_action(ui.small_button("Cancel"), &mut action_rects)
+                                .on_hover_text("Cancel (partial file kept for resume)")
+                                .clicked()
+                            {
+                                cancel = Some(*id);
+                            }
+                            if grid_action(ui.small_button("Pause"), &mut action_rects)
+                                .on_hover_text("Pause (partial file kept; resume continues it)")
+                                .clicked()
+                            {
+                                pause_job = Some(*id);
+                            }
                         });
-                        if !any_active && paused.is_empty() {
-                            ui.label(egui::RichText::new("Nothing downloading. Copy a supported link, or paste one in the panel.").color(TEXT_DIM));
+                    },
+                );
+                paint_grid_columns(ui, title_cell.rect, &action_rects);
+                match state {
+                    JobState::PostProcessing => {
+                        ui.label(
+                            egui::RichText::new(format!("Processing · {}", host_of(url)))
+                                .color(TEXT_DIM)
+                                .small(),
+                        );
+                        ui.add(egui::ProgressBar::new(1.0).desired_width(200.0));
+                    }
+                    _ => {
+                        ui.add(
+                            egui::ProgressBar::new(pct / 100.0).desired_width(ui.available_width()),
+                        );
+                        let mut bits = vec![format!("{pct:.1}%")];
+                        if let Some(sp) = speed {
+                            bits.push(sp.to_string());
                         }
-                        let mut previous_active_bottom=None;
-                        for (id, title, url, pct, speed, eta, state, _err) in &running {
-                            paint_entry_boundary(ui,previous_active_bottom);
-                            let mut action_rects=Vec::new();
-                            let (title_cell,())=flexible_title_row(ui,("running",id),title,&format!("{title}\n{url}"),&["✕ Cancel","⏸ Pause"],|_|{},|ui|{
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if grid_action(ui.small_button("✕ Cancel"),&mut action_rects).on_hover_text("Cancel (partial file kept for resume)").clicked() {
+                        if let Some(e) = eta {
+                            bits.push(format!("ETA {e}"));
+                        }
+                        bits.insert(0, format!("Downloading from {}", host_of(url)));
+                        let metadata = bits.join(" · ");
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&metadata).small().color(TEXT_DIM),
+                            )
+                            .truncate(),
+                        )
+                        .on_hover_text(metadata);
+                    }
+                }
+                ui.add_space(4.0);
+                previous_active_bottom = Some(ui.min_rect().bottom());
+            }
+            let queued_len = queued.len();
+            for (qi, (id, title, url, _pct, _speed, _eta, _state, _err)) in
+                queued.iter().enumerate()
+            {
+                paint_entry_boundary(ui, previous_active_bottom);
+                let mut action_rects = Vec::new();
+                let (title_cell, ()) = flexible_title_row(
+                    ui,
+                    ("queued", id),
+                    title,
+                    &format!("{title}\n{url}"),
+                    &["Cancel", "Pause", "Move down", "Move up"],
+                    |_| {},
+                    |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if grid_action(ui.small_button("Cancel"), &mut action_rects)
+                                .on_hover_text("Cancel this queued download")
+                                .clicked()
+                            {
+                                cancel = Some(*id);
+                            }
+                            if grid_action(ui.small_button("Pause"), &mut action_rects)
+                                .on_hover_text("Pause (stays out of the queue until resumed)")
+                                .clicked()
+                            {
+                                pause_job = Some(*id);
+                            }
+                            if grid_action(
+                                ui.add_enabled(
+                                    qi + 1 < queued_len,
+                                    egui::Button::new("Move down").small(),
+                                ),
+                                &mut action_rects,
+                            )
+                            .on_hover_text("Move down in the queue")
+                            .clicked()
+                            {
+                                move_job = Some((*id, false));
+                            }
+                            if grid_action(
+                                ui.add_enabled(qi > 0, egui::Button::new("Move up").small()),
+                                &mut action_rects,
+                            )
+                            .on_hover_text("Move up in the queue")
+                            .clicked()
+                            {
+                                move_job = Some((*id, true));
+                            }
+                        });
+                    },
+                );
+                paint_grid_columns(ui, title_cell.rect, &action_rects);
+                ui.label(
+                    egui::RichText::new(format!("Queued · #{} · {}", qi + 1, host_of(url)))
+                        .color(TEXT_FAINT)
+                        .small(),
+                );
+                ui.add_space(4.0);
+                previous_active_bottom = Some(ui.min_rect().bottom());
+            }
+        });
+
+        if !paused.is_empty() {
+            premium_card(ui, |ui| {
+                ui.label(section_heading("Paused"));
+                let mut previous_bottom = None;
+                for (id, title, url, pct) in &paused {
+                    paint_entry_boundary(ui, previous_bottom);
+                    let mut action_rects = Vec::new();
+                    let (title_cell, ()) = flexible_title_row(
+                        ui,
+                        ("paused", id),
+                        title,
+                        &format!("{title}\n{url}"),
+                        &["Cancel", "Resume"],
+                        |_| {},
+                        |ui| {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if grid_action(ui.small_button("Cancel"), &mut action_rects)
+                                        .on_hover_text(
+                                            "Cancel for good (partial file kept on disk)",
+                                        )
+                                        .clicked()
+                                    {
                                         cancel = Some(*id);
                                     }
-                                    if grid_action(ui.small_button("⏸ Pause"),&mut action_rects).on_hover_text("Pause (partial file kept; resume continues it)").clicked() {
-                                        pause_job = Some(*id);
+                                    if grid_action(ui.small_button("Resume"), &mut action_rects)
+                                        .on_hover_text("Resume (continues the partial file)")
+                                        .clicked()
+                                    {
+                                        resume_job = Some(*id);
                                     }
-                                });
-                            });
-                            paint_grid_columns(ui,title_cell.rect,&action_rects);
-                            match state {
-                                JobState::PostProcessing => {
-                                    ui.label(egui::RichText::new("Processing — merging / converting…").color(TEXT_DIM).small());
-                                    ui.add(egui::ProgressBar::new(1.0).desired_width(200.0));
-                                }
-                                _ => {
-                                    ui.add(egui::ProgressBar::new(pct / 100.0).desired_width(260.0));
-                                    let mut bits = vec![format!("{pct:.1}%")];
-                                    if let Some(sp) = speed {
-                                        bits.push(sp.to_string());
-                                    }
-                                    if let Some(e) = eta {
-                                        bits.push(format!("ETA {e}"));
-                                    }
-                                    let metadata=bits.join(" · ");
-                                    ui.add(egui::Label::new(egui::RichText::new(&metadata).small().color(TEXT_DIM)).truncate()).on_hover_text(metadata);
-                                }
-                            }
-                            ui.add_space(4.0);
-                            previous_active_bottom=Some(ui.min_rect().bottom());
-                        }
-                        let queued_len = queued.len();
-                        for (qi, (id, title, url, _pct, _speed, _eta, _state, _err)) in queued.iter().enumerate() {
-                            paint_entry_boundary(ui,previous_active_bottom);
-                            let mut action_rects=Vec::new();
-                            let (title_cell,())=flexible_title_row(ui,("queued",id),title,&format!("{title}\n{url}"),&["✕ Cancel","⏸ Pause","↓","↑"],|_|{},|ui|{
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if grid_action(ui.small_button("✕ Cancel"),&mut action_rects).on_hover_text("Cancel this queued download").clicked() {
-                                        cancel = Some(*id);
-                                    }
-                                    if grid_action(ui.small_button("⏸ Pause"),&mut action_rects).on_hover_text("Pause (stays out of the queue until resumed)").clicked() {
-                                        pause_job = Some(*id);
-                                    }
-                                    if grid_action(ui.add_enabled(qi + 1 < queued_len, egui::Button::new("↓").small()),&mut action_rects).on_hover_text("Move down in the queue").clicked() {
-                                        move_job = Some((*id, false));
-                                    }
-                                    if grid_action(ui.add_enabled(qi > 0, egui::Button::new("↑").small()),&mut action_rects).on_hover_text("Move up in the queue").clicked() {
-                                        move_job = Some((*id, true));
-                                    }
-                                });
-                            });
-                            paint_grid_columns(ui,title_cell.rect,&action_rects);
-                            ui.label(egui::RichText::new(format!("Queued — #{} in queue", qi + 1)).color(TEXT_FAINT).small());
-                            ui.add_space(4.0);
-                            previous_active_bottom=Some(ui.min_rect().bottom());
-                        }
-                        });
+                                },
+                            );
+                        },
+                    );
+                    paint_grid_columns(ui, title_cell.rect, &action_rects);
+                    let txt = if *pct > 0.0 {
+                        format!("Paused at {pct:.0}%")
+                    } else {
+                        "Paused".to_string()
+                    };
+                    ui.label(
+                        egui::RichText::new(format!("{txt} · {}", host_of(url)))
+                            .color(TEXT_DIM)
+                            .small(),
+                    );
+                    ui.add_space(4.0);
+                    previous_bottom = Some(ui.min_rect().bottom());
+                }
+            });
+        }
 
-                        if !paused.is_empty() {
-                            premium_card(ui, |ui| {
-                            ui.label(section_heading("Paused"));
-                            let mut previous_bottom=None;
-                            for (id, title, url, pct) in &paused {
-                                paint_entry_boundary(ui,previous_bottom);
-                                let mut action_rects=Vec::new();
-                                let (title_cell,())=flexible_title_row(ui,("paused",id),title,&format!("{title}\n{url}"),&["✕ Cancel","▶ Resume"],|_|{},|ui|{
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if grid_action(ui.small_button("✕ Cancel"),&mut action_rects).on_hover_text("Cancel for good (partial file kept on disk)").clicked() {
-                                            cancel = Some(*id);
-                                        }
-                                        if grid_action(ui.small_button("▶ Resume"),&mut action_rects).on_hover_text("Resume (continues the partial file)").clicked() {
-                                            resume_job = Some(*id);
-                                        }
-                                    });
-                                });
-                                paint_grid_columns(ui,title_cell.rect,&action_rects);
-                                let txt = if *pct > 0.0 {
-                                    format!("Paused at {pct:.0}%")
-                                } else {
-                                    "Paused".to_string()
-                                };
-                                ui.label(egui::RichText::new(txt).color(TEXT_FAINT).small());
-                                ui.add_space(4.0);
-                                previous_bottom=Some(ui.min_rect().bottom());
+        if in_main
+            && (self.failure_notice.is_some()
+                || !self.saved_links.is_empty()
+                || !self.last_ignored.is_empty())
+        {
+            let label = if self.failure_notice.is_some() {
+                "Saved links and notices (download failed)"
+            } else {
+                "Saved links and notices"
+            };
+            download_section(ui, true, label, |ui| {
+                self.download_auxiliary_ui(ui);
+            });
+        }
+        if in_main {
+            self.tool_progress_ui(ui);
+        }
+        if !finished.is_empty() {
+            download_section(
+                ui,
+                in_main,
+                &format!("Finished this session ({})", finished.len()),
+                |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(section_heading("Finished this session"));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .small_button("Clear finished")
+                                .on_hover_text(
+                                    "Remove all finished entries from this list (files stay)",
+                                )
+                                .clicked()
+                            {
+                                clear_finished_flag = true;
                             }
-                            });
-                        }
-
-                        if !finished.is_empty() {
-                            premium_card(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(section_heading("Finished this session"));
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.small_button("Clear finished").on_hover_text("Remove all finished entries from this list (files stay)").clicked() {
-                                        clear_finished_flag = true;
-                                    }
-                                });
-                            });
-                            let mut previous_bottom=None;
-                            for row in &finished {
-                                paint_entry_boundary(ui,previous_bottom);
-                                job_row(ui, row, &mut open_target, &mut retry_finished, &mut remove_finished);
-                                ui.add_space(2.0);
-                                previous_bottom=Some(ui.min_rect().bottom());
-                            }
-                            });
-                        }
-
-                        premium_card(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(section_heading("History"));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.small_button("Clear history").on_hover_text("Clear the stored history (files stay)").clicked() {
-                                    clear_history = true;
-                                }
-                            });
-                        });
-                        if history_entries.is_empty() {
-                            ui.label(egui::RichText::new("No downloads yet.").color(TEXT_DIM));
-                        }
-                        let mut previous_bottom=None;
-                        for e in history_entries.iter().take(40) {
-                            paint_entry_boundary(ui,previous_bottom);
-                            let mut action_rects=Vec::new();
-                            let mut labels=Vec::new();
-                            if e.file.is_some(){labels.push("📂");}
-                            if e.status==HistoryStatus::Failed{labels.push("↻ Retry");}
-                            let (title_cell,())=flexible_title_row(ui,("history",e.finished_at_unix,&e.url),&e.title,&format!("{}\n{}\n{}", e.title, e.url, e.error.clone().unwrap_or_default()),&labels,|ui|status_dot(ui,status_color(e.status)),|ui|{
-                                if let Some(f) = &e.file {
-                                    if grid_action(ui.small_button("📂"),&mut action_rects).on_hover_text("Show in Explorer").clicked() {
-                                        open_target = f.parent().map(|p| p.to_path_buf());
-                                    }
-                                }
-                                if e.status == HistoryStatus::Failed
-                                    && grid_action(ui.small_button("↻ Retry"),&mut action_rects).on_hover_text("Download this link again with your current defaults").clicked()
-                                {
-                                    retry = Some((e.url.clone(), Preset::Best));
-                                }
-                            });
-                            paint_grid_columns(ui,title_cell.rect,&action_rects);
-                            let host = host_of(&e.url);
-                            let domain = registrable(&host);
-                            let metadata=format!("{} · {} · {}",domain,local_time_hhmm(e.finished_at_unix),e.preset_label);
-                            ui.add(egui::Label::new(egui::RichText::new(&metadata).color(TEXT_FAINT).small()).truncate()).on_hover_text(metadata);
-                            previous_bottom=Some(ui.min_rect().bottom());
-                        }
                         });
                     });
-                });
-            },
-        );
+                    let mut previous_bottom = None;
+                    for row in &finished {
+                        paint_entry_boundary(ui, previous_bottom);
+                        job_row(
+                            ui,
+                            row,
+                            &mut open_target,
+                            &mut retry_finished,
+                            &mut remove_finished,
+                        );
+                        ui.add_space(2.0);
+                        previous_bottom = Some(ui.min_rect().bottom());
+                    }
+                },
+            );
+        }
 
-        self.restore_new_window_geometry(WindowKind::Downloads);
-        self.show_downloads = open;
-        if !open {
-            self.downloads_initial_size = None;
-        }
-        if install {
-            self.start_ytdlp_download();
-        }
+        download_section(ui, in_main, "History", |ui| {
+            ui.horizontal(|ui| {
+                ui.label(section_heading("Download history"));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .small_button("Clear history")
+                        .on_hover_text("Clear the stored history (files stay)")
+                        .clicked()
+                    {
+                        clear_history = true;
+                    }
+                });
+            });
+            if self.history.entries.is_empty() {
+                ui.label(egui::RichText::new("No downloads yet.").color(TEXT_DIM));
+            }
+            let mut previous_bottom = None;
+            for e in self.history.entries.iter().take(40) {
+                paint_entry_boundary(ui, previous_bottom);
+                let mut action_rects = Vec::new();
+                let mut labels = Vec::new();
+                if e.file.is_some() {
+                    labels.push("Open folder");
+                }
+                if e.status == HistoryStatus::Failed {
+                    labels.push("Retry");
+                }
+                let (title_cell, ()) = flexible_title_row(
+                    ui,
+                    ("history", e.finished_at_unix, &e.url),
+                    &e.title,
+                    &format!(
+                        "{}\n{}\n{}",
+                        e.title,
+                        e.url,
+                        e.error.clone().unwrap_or_default()
+                    ),
+                    &labels,
+                    |ui| status_dot(ui, status_color(e.status)),
+                    |ui| {
+                        if let Some(f) = &e.file {
+                            if grid_action(ui.small_button("Open folder"), &mut action_rects)
+                                .on_hover_text("Show in Explorer")
+                                .clicked()
+                            {
+                                open_target = f.parent().map(|p| p.to_path_buf());
+                            }
+                        }
+                        if e.status == HistoryStatus::Failed
+                            && grid_action(ui.small_button("Retry"), &mut action_rects)
+                                .on_hover_text(
+                                    "Download this link again with your current defaults",
+                                )
+                                .clicked()
+                        {
+                            retry = Some((e.url.clone(), Preset::Best));
+                        }
+                    },
+                );
+                paint_grid_columns(ui, title_cell.rect, &action_rects);
+                let host = host_of(&e.url);
+                let domain = registrable(&host);
+                let state = match e.status {
+                    HistoryStatus::Completed => "Completed",
+                    HistoryStatus::Failed => "Failed",
+                    HistoryStatus::Cancelled => "Cancelled",
+                };
+                let metadata = format!(
+                    "{state} · {} · {} · {}",
+                    domain,
+                    local_time_hhmm(e.finished_at_unix),
+                    e.preset_label
+                );
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&metadata).color(TEXT_FAINT).small())
+                        .truncate(),
+                )
+                .on_hover_text(metadata);
+                previous_bottom = Some(ui.min_rect().bottom());
+            }
+        });
         if pause_all_flag {
             self.downloads.pause_all();
         }
@@ -3165,12 +3254,12 @@ fn job_row(
     };
     let mut labels = Vec::new();
     if file.is_some() {
-        labels.push("📂");
+        labels.push("Open folder");
     }
     if matches!(state, JobState::Failed | JobState::Cancelled) {
-        labels.push("↻ Retry");
+        labels.push("Retry");
     }
-    labels.push("✕");
+    labels.push("Remove");
     let tooltip = format!(
         "{title}\n{url}{}",
         err.as_ref().map(|e| format!("\n{e}")).unwrap_or_default()
@@ -3187,7 +3276,7 @@ fn job_row(
         },
         |ui| {
             if let Some(f) = file {
-                if grid_action(ui.small_button("📂"), &mut action_rects)
+                if grid_action(ui.small_button("Open folder"), &mut action_rects)
                     .on_hover_text("Show in Explorer")
                     .clicked()
                 {
@@ -3195,13 +3284,13 @@ fn job_row(
                 }
             }
             if matches!(state, JobState::Failed | JobState::Cancelled)
-                && grid_action(ui.small_button("↻ Retry"), &mut action_rects)
+                && grid_action(ui.small_button("Retry"), &mut action_rects)
                     .on_hover_text("Download again with the same quality as the original attempt")
                     .clicked()
             {
                 *retry_finished = Some(*id);
             }
-            if grid_action(ui.small_button("✕"), &mut action_rects)
+            if grid_action(ui.small_button("Remove"), &mut action_rects)
                 .on_hover_text("Remove from this list (the file stays)")
                 .clicked()
             {
@@ -3210,6 +3299,18 @@ fn job_row(
         },
     );
     paint_grid_columns(ui, title_cell.rect, &action_rects);
+    let status = match state {
+        JobState::Done => "Completed",
+        JobState::Failed => "Failed",
+        JobState::Cancelled => "Cancelled",
+        _ => "Finished",
+    };
+    let details = format!("{status} · {}", host_of(url));
+    ui.label(egui::RichText::new(details).small().color(TEXT_DIM));
+    if let Some(error) = err {
+        ui.add(egui::Label::new(error).truncate())
+            .on_hover_text(error);
+    }
 }
 
 #[cfg(test)]

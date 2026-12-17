@@ -228,6 +228,9 @@ impl egui::Widget for GradientButton {
         );
         let size = desired.max(self.min_size);
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &self.text)
+        });
         if ui.is_rect_visible(rect) {
             let radius = RADIUS as f32;
             let (mut top, mut bottom) = (self.top, self.bottom);
@@ -399,7 +402,7 @@ pub fn switch(ui: &mut egui::Ui, on: &mut bool, accessible_name: &str) -> egui::
 /// 16px icon box around `center`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IconKind {
-    Download,
+    Settings,
 }
 
 pub fn paint_icon(
@@ -408,18 +411,24 @@ pub fn paint_icon(
     center: egui::Pos2,
     scale: f32,
     color: egui::Color32,
-    tray_color: egui::Color32,
+    _tray_color: egui::Color32,
 ) {
-    let line = |a: egui::Pos2, b: egui::Pos2, w: f32, c: egui::Color32| {
-        painter.line_segment([a, b], egui::Stroke::new(w, c));
-    };
     let at = |dx: f32, dy: f32| center + egui::vec2(dx * scale, dy * scale);
     match kind {
-        IconKind::Download => {
-            line(at(0.0, -7.0), at(0.0, 3.0), 2.2 * scale, color);
-            line(at(-4.5, -1.0), at(0.0, 3.5), 2.2 * scale, color);
-            line(at(0.0, 3.5), at(4.5, -1.0), 2.2 * scale, color);
-            line(at(-7.0, 7.0), at(7.0, 7.0), 2.2 * scale, tray_color);
+        IconKind::Settings => {
+            let tooth = [7.0, 9.0, 9.0, 7.0];
+            let outline: Vec<_> = (0..32)
+                .map(|index| {
+                    let angle = index as f32 * std::f32::consts::TAU / 32.0;
+                    let radius = tooth[index % tooth.len()];
+                    at(radius * angle.cos(), radius * angle.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(
+                outline,
+                egui::Stroke::new(1.3 * scale, color),
+            ));
+            painter.circle_stroke(center, 2.7 * scale, egui::Stroke::new(1.4 * scale, color));
         }
     }
 }

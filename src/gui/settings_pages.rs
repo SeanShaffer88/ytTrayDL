@@ -57,6 +57,7 @@ enum SettingsJump {
     None,
     ModeChange,
     ToolSetup,
+    DownloadDefaults,
 }
 
 fn advanced_mode(ctx: &egui::Context) -> bool {
@@ -79,6 +80,7 @@ fn everyday_row(tab: usize, row: &str) -> bool {
                 | "tray"
                 | "startup"
                 | "close"
+                | "dock"
                 | "notify-complete"
                 | "notify-error"
         ),
@@ -111,7 +113,13 @@ fn everyday_row(tab: usize, row: &str) -> bool {
 pub(super) fn rows(tab: usize, section: usize, s: &Settings) -> Vec<&'static str> {
     match (tab, section) {
         (0, 0) => vec!["monitor", "action", "scope", "dedupe"],
-        (0, 1) => vec!["tray", "startup", "close", "queue"],
+        (0, 1) => {
+            if cfg!(windows) {
+                vec!["tray", "startup", "dock", "close", "queue"]
+            } else {
+                vec!["tray", "startup", "close", "queue"]
+            }
+        }
         (0, 2) => vec!["popup-position", "popup-timeout"],
         (0, _) => vec![
             "notify-complete",
@@ -170,10 +178,10 @@ pub(super) fn rows(tab: usize, section: usize, s: &Settings) -> Vec<&'static str
 
 pub(super) fn row_height(row: &str) -> f32 {
     match row {
-        "monitor" | "tray" | "startup" | "notify-complete" | "notify-error" | "notify-start"
-        | "open-folder" | "sound" | "thumbnail" | "metadata" | "subtitles" | "playlists"
-        | "sponsorblock" | "chapters" | "archive" | "ytdlp-install" | "ffmpeg-install"
-        | "config" | "history" | "export" | "import" => 32.0,
+        "monitor" | "tray" | "startup" | "dock" | "notify-complete" | "notify-error"
+        | "notify-start" | "open-folder" | "sound" | "thumbnail" | "metadata" | "subtitles"
+        | "playlists" | "sponsorblock" | "chapters" | "archive" | "ytdlp-install"
+        | "ffmpeg-install" | "config" | "history" | "export" | "import" => 32.0,
         "reset" | "reset-info" | "ytdlp-clear" | "ffmpeg-clear" => 32.0,
         "ytdlp-path" | "ffmpeg-path" => 56.0,
         "cookies" => 76.0,
@@ -538,13 +546,19 @@ pub(super) fn render_row(
                 out.set_autostart = Some(enabled);
             }
         }
+        "dock" => {
+            changed = ui
+                .checkbox(&mut s.dock_main_panel, "Dock Downloads by the tray")
+                .on_hover_text("At the bottom-right. The X hides the panel without quitting.")
+                .changed();
+        }
         "close" => {
             changed = choice(
                 ui,
                 "When I Close the Main Window",
                 &mut s.close_action,
                 &CloseAction::ALL.map(|v| (v, v.label())),
-            )
+            );
         }
         "queue" => {
             changed = choice(
@@ -1325,6 +1339,27 @@ pub(super) fn select_tool(
     });
 }
 
+pub(super) fn select_download_defaults(
+    ctx: &egui::Context,
+    tab: &mut usize,
+    sections: &mut [usize; 4],
+    anchors: &mut [usize; 4],
+    s: &Settings,
+) {
+    *tab = 1;
+    sections[1] = 0;
+    anchors[1] = visible_flat_rows(1, s, advanced_mode(ctx))
+        .iter()
+        .position(|(_, key)| *key == "folder")
+        .unwrap_or(0);
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::new("yttraydl-settings-jump"),
+            SettingsJump::DownloadDefaults,
+        )
+    });
+}
+
 fn compact_progress(ui: &mut egui::Ui, operation: &mut ToolOperation) {
     ui.push_id(
         ("settings-operation", operation.progress.operation_id),
@@ -1520,7 +1555,9 @@ pub(super) fn render(
                             .on_hover_text(label);
                         // Focus a harmless navigation control, not Install: the
                         // user must explicitly choose whether to download tools.
-                        if jump == SettingsJump::ToolSetup && index == 3 {
+                        if (jump == SettingsJump::ToolSetup && index == 3)
+                            || (jump == SettingsJump::DownloadDefaults && index == 1)
+                        {
                             response.request_focus();
                         }
                         if response.clicked() {

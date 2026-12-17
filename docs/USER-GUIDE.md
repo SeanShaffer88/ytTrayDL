@@ -5,9 +5,16 @@ links. This guide covers settings, media tools, command-line use and known limit
 
 ## Main Window and Batch Links
 
+On Windows, Downloads opens by the bottom-right corner of the work area.
+Its default height is about half the usable screen. One left-click on the tray
+icon opens it, and the next hides it. The window X also hides it; downloads
+continue. To quit, choose **Exit ytTrayDL**. Turn off **Dock Downloads by the
+tray** in Settings > General > Tray & Startup to use the normal resizable
+window and your saved close action.
+
 Paste one or more web links into the multiline editor. Enter adds a line;
-**Queue N Links** or **Ctrl+Enter** queues valid links with your defaults and
-per-domain quality rules. **Review Options** opens the per-link download prompts.
+**Queue downloads** or **Ctrl+Enter** queues valid links with your defaults and
+per-domain quality rules. **Review options** opens the per-link download prompts.
 Paste alone does not start a download. You can use **Paste** to append clipboard
 text, **Clear** to empty the editor and **Undo Clear** to recover that draft while
 the editor is empty. The one-level backup stays in memory and ends after a
@@ -18,11 +25,16 @@ Oversized input is rejected as a whole. Within those limits, invalid lines remai
 in the editor after valid links queue; the summary counts duplicates and links
 already queued with the same quality. See the [batch-input details](MANUAL-BATCH-INPUT.md).
 
-The main actions are **Downloads**, **Output Folder** and **Settings**. The
-optional **Local tools…** menu opens Player, Lyrics & Tags or Video Encoder.
-Downloads contains detailed progress, queue controls, saved links and failures.
-Tool downloads show their stage, bytes, speed and ETA when available; Cancel
-affects that tool operation.
+The queue is in the main Downloads window. Use job controls to pause, cancel,
+resume or reorder jobs. Open **Finished this session** or **History** to see
+earlier jobs. **Saved links and notices** appears when it has entries.
+
+Select the top-right gear to open Settings. **Edit defaults** opens Downloads
+settings, where you can change the quality and destination. **Open folder**
+opens the current destination. **Local tools** opens Player, Lyrics & Tags or
+Video Encoder. Each required tool has a status; **Set up tools** opens Settings
+when a tool is missing. Tool setup progress shows its stage, bytes, speed and
+ETA when available. Its Cancel button affects only that tool operation.
 
 Settings starts with everyday **General**, **Downloads** and **Tools** controls.
 Select **Advanced** to expose **Rules** and the remaining power-user options;
@@ -172,7 +184,7 @@ click once to show it, click again to hide it.
   previously downloaded videos; the popup offers "Download anyway".
 - **Progress you can see** — live percent, speed and ETA in the Downloads
   window, parsed from yt-dlp's own output.
-- **Full queue control** — in the Downloads window: reorder what's next,
+- **Full queue control** — in the main Downloads window: reorder what's next,
   pause and resume (yt-dlp can continue a partial file when the source permits),
   retry failures with their original quality, and pause
   or cancel everything at once — Pause all is in the tray menu too.

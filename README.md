@@ -17,26 +17,20 @@ the queue. You can also ask it to watch for links you copy.
 
 ## App preview
 
-![ytTrayDL main window with a download queue](docs/screenshots/v0.15.3-main.png)
+![ytTrayDL 0.17.0 Downloads panel with link entry, download defaults, and queue](docs/screenshots/v0.17.0-downloads.png)
 
-Captured in 0.15.3.
+Captured in ytTrayDL 0.17.0 on Windows with a fresh portable profile.
 
 <details>
-<summary>More screenshots</summary>
+<summary>See Everyday and Advanced Settings</summary>
 
-![ytTrayDL: panel](docs/screenshots/panel.png)
+**Everyday Settings**
 
-![ytTrayDL: popup](docs/screenshots/popup.png)
+![Everyday General settings for clipboard monitoring, startup, and notifications](docs/screenshots/v0.17.0-settings-everyday.png)
 
-![ytTrayDL: settings advanced ffmpeg](docs/screenshots/v0.15.3-settings-advanced-ffmpeg.png)
+**Advanced Settings**
 
-![ytTrayDL: settings advanced ytdlp](docs/screenshots/v0.15.3-settings-advanced-ytdlp.png)
-
-![ytTrayDL: settings downloads](docs/screenshots/v0.15.3-settings-downloads.png)
-
-![ytTrayDL: settings general](docs/screenshots/v0.15.3-settings-general.png)
-
-![ytTrayDL: settings tools](docs/screenshots/v0.15.3-settings-tools.png)
+![Advanced General settings with supported links, tray icon, and docking options](docs/screenshots/v0.17.0-settings-advanced.png)
 
 </details>
 
@@ -47,29 +41,7 @@ Captured in 0.15.3.
 
 ## Screenshots
 
-The main window puts link entry, download defaults and the queue within reach.
-These user-provided captures show v0.15.3; personal paths are redacted and
-the later tool-path and navigation changes are not pictured. The portable
-package omits the image files; [view the screenshots online](https://github.com/SeanShaffer88/ytTrayDL#screenshots).
-
-![ytTrayDL main window with a link editor and download controls](docs/screenshots/v0.15.3-main.png)
-
-<details>
-<summary>See Settings screenshots</summary>
-
-| General | Downloads |
-| --- | --- |
-| ![Everyday General settings for monitoring, tray and notifications](docs/screenshots/v0.15.3-settings-general.png) | ![Everyday Download settings for folder, quality and subtitles](docs/screenshots/v0.15.3-settings-downloads.png) |
-
-| Everyday Tools | Advanced Tools: yt-dlp |
-| --- | --- |
-| ![Everyday Tools settings for yt-dlp and ffmpeg](docs/screenshots/v0.15.3-settings-tools.png) | ![Advanced Tools settings for yt-dlp and update checks](docs/screenshots/v0.15.3-settings-advanced-ytdlp.png) |
-
-**Advanced Tools: ffmpeg and data**
-
-![Advanced Tools settings for ffmpeg and data management](docs/screenshots/v0.15.3-settings-advanced-ffmpeg.png)
-
-</details>
+See the [current app screenshots](https://github.com/SeanShaffer88/ytTrayDL#app-preview) online. The portable package does not include the images.
 
 ## Get Started
 

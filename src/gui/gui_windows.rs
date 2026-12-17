@@ -893,6 +893,25 @@ fn downloads_header(ui: &mut egui::Ui) -> egui::Response {
     .inner
 }
 
+/// Paint the bottom bar and collect the one explicit quit action.
+fn panel_footer(ui: &mut egui::Ui, bar_rect: egui::Rect) -> bool {
+    let painter = ui.painter_at(bar_rect);
+    painter.rect_filled(bar_rect, 0.0, WELL);
+    painter.line_segment(
+        [bar_rect.left_top(), bar_rect.right_top()],
+        egui::Stroke::new(1.0_f32, STROKE_DARK),
+    );
+    let width = ((ui.available_width() - ui.spacing().item_spacing.x) * 0.5).max(1.0);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.add_sized([width, 30.0], egui::Button::new("Exit ytTrayDL").truncate())
+            .on_hover_text(
+                "Quit completely (downloads in progress are interrupted; partial files can resume)",
+            )
+            .clicked()
+    })
+    .inner
+}
+
 fn tool_readiness(checking: bool, working: bool, found: bool) -> &'static str {
     if working {
         "Setting up"
@@ -966,7 +985,7 @@ impl App {
                 .max_rect(footer_rect.shrink2(egui::vec2(12.0, 4.0)))
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
-        self.panel_footer(&mut footer, footer_rect);
+        self.exit_requested |= panel_footer(&mut footer, footer_rect);
         if let Some(glow) = inward_edge_glow(full) {
             ui.painter_at(full).add(egui::Shape::mesh(glow));
         }
@@ -1242,44 +1261,6 @@ impl App {
                 .on_hover_text(url.clone());
             }
         }
-    }
-
-    fn panel_footer(&mut self, ui: &mut egui::Ui, bar_rect: egui::Rect) {
-        // The existing full-bleed recessed bar and button sizes are retained.
-        // painter_at: the content child's own clip is inset,
-        // and the bar must reach the window edges.
-        let bar_painter = ui.painter_at(bar_rect);
-        bar_painter.rect_filled(bar_rect, 0.0, WELL);
-        bar_painter.line_segment(
-            [bar_rect.left_top(), bar_rect.right_top()],
-            egui::Stroke::new(1.0_f32, STROKE_DARK),
-        );
-        ui.horizontal(|ui| {
-            // Equal-width footer actions remain reachable at the minimum width.
-            let share = ((ui.available_width() - ui.spacing().item_spacing.x) / 2.0).max(1.0);
-            let hide_size = egui::vec2(share, 30.0);
-            let exit_size = egui::vec2(share, 30.0);
-            if ui
-                .add_sized(
-                    hide_size,
-                    egui::Button::new("Hide tray icon").truncate(),
-                )
-                .on_hover_text("Run without a tray icon. Relaunch ytTrayDL or press Ctrl+Alt+G to get it back.")
-                .clicked()
-            {
-                self.confirm_hide_icon = true;
-            }
-            if ui
-                .add_sized(
-                    exit_size,
-                    egui::Button::new("Exit ytTrayDL").truncate(),
-                )
-                .on_hover_text("Quit completely (downloads in progress are interrupted; partial files can resume)")
-                .clicked()
-            {
-                self.exit_requested = true;
-            }
-        });
     }
 
     // ---------------- Download popup ----------------

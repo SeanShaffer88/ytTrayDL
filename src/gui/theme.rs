@@ -12,15 +12,15 @@ pub const ACCENT_SOFT_TOP: egui::Color32 = egui::Color32::from_rgb(0x55, 0x24, 0
 pub const ACCENT_SOFT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(0x42, 0x1A, 0x25);
 /// Thin outline for soft accent surfaces (0.16.0).
 pub const ACCENT_STROKE: egui::Color32 = egui::Color32::from_rgb(0xA0, 0x4C, 0x5F);
-pub const PANEL_BG: egui::Color32 = egui::Color32::from_rgb(0x20, 0x21, 0x25);
+pub const PANEL_BG: egui::Color32 = egui::Color32::from_rgb(0x17, 0x18, 0x1C);
 pub const HAIRLINE: egui::Color32 = egui::Color32::from_rgb(0x3D, 0x40, 0x46);
-pub const TEXT_INVERSE: egui::Color32 = egui::Color32::from_rgb(0x20, 0x21, 0x25);
+pub const TEXT_INVERSE: egui::Color32 = egui::Color32::from_rgb(0x17, 0x18, 0x1C);
 pub const TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0xF3, 0xF5);
 pub const TEXT_DIM: egui::Color32 = egui::Color32::from_rgb(0xCB, 0xCD, 0xD3);
 pub const TEXT_FAINT: egui::Color32 = egui::Color32::from_rgb(0xAB, 0xAE, 0xB8);
 pub const OK_GREEN: egui::Color32 = egui::Color32::from_rgb(0x85, 0xC4, 0x9B);
 /// Card fill: panels-within-the-panel (0.5.0 polish pass).
-pub const CARD: egui::Color32 = egui::Color32::from_rgb(0x28, 0x28, 0x28);
+pub const CARD: egui::Color32 = egui::Color32::from_rgb(0x20, 0x21, 0x25);
 /// Control fill at rest / on hover (0.5.0; the rest fill is
 /// CARD2 since 0.6.0 — controls sit one step above the cards).
 pub const CONTROL_BG: egui::Color32 = CARD2;
@@ -28,11 +28,11 @@ pub const CONTROL_BG_HOVER: egui::Color32 = egui::Color32::from_rgb(0x37, 0x39, 
 /// Raised surface (0.6.0 premium pass): one step lighter than
 /// CARD — buttons, chips, value readouts, anything that sits
 /// ON a card instead of being the card.
-pub const CARD2: egui::Color32 = egui::Color32::from_rgb(0x2D, 0x2F, 0x35);
+pub const CARD2: egui::Color32 = egui::Color32::from_rgb(0x25, 0x27, 0x2D);
 /// Recessed surface (0.6.0): darker than the panel itself —
 /// wells, text fields, the segmented-control track, the panel
 /// footer bar. Depth comes from pairing this with CARD/CARD2.
-pub const WELL: egui::Color32 = egui::Color32::from_rgb(0x17, 0x18, 0x19);
+pub const WELL: egui::Color32 = egui::Color32::from_rgb(0x11, 0x12, 0x15);
 /// Darker outline for recessed surfaces (0.6.0).
 pub const STROKE_DARK: egui::Color32 = egui::Color32::from_rgb(0x3D, 0x40, 0x46);
 /// The 1px light line painted along a card's top edge

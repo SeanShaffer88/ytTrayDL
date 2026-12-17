@@ -12,6 +12,9 @@ continue. To quit, choose **Exit ytTrayDL**. Turn off **Dock Downloads by the
 tray** in Settings > Advanced > General > Tray & Startup to use the normal resizable
 window and your saved close action.
 
+To hide the icon itself, open Settings > Advanced > General and turn off
+**Show Tray Icon**. ytTrayDL asks you to confirm and explains how to get it back.
+
 Paste one or more web links into the multiline editor. Enter adds a line;
 **Queue downloads** or **Ctrl+Enter** queues valid links with your defaults and
 per-domain quality rules. **Review options** opens the per-link download prompts.

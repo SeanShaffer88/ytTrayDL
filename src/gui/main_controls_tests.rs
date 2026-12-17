@@ -625,3 +625,24 @@ fn queue_action_has_a_button_role_and_only_queues_when_activated() {
     );
     assert_eq!(fixture.input.text, "https://example.invalid/queue-test");
 }
+
+#[test]
+fn main_footer_exposes_quit_but_not_tray_visibility() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let output = ctx.run(Default::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(480.0, 38.0));
+            let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            assert!(!panel_footer(&mut footer, rect));
+        });
+    });
+    let update = output.platform_output.accesskit_update.unwrap();
+    let labels: Vec<_> = update
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.label())
+        .collect();
+    assert!(labels.contains(&"Exit ytTrayDL"), "{labels:?}");
+    assert!(!labels.contains(&"Hide tray icon"), "{labels:?}");
+}

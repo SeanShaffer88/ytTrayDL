@@ -29,12 +29,24 @@ The queue is in the main Downloads window. Use job controls to pause, cancel,
 resume or reorder jobs. Open **Finished this session** or **History** to see
 earlier jobs. **Saved links and notices** appears when it has entries.
 
+A failed job explains the problem next to its controls. **Open Tools** goes to
+ffmpeg settings when the error points there; it never installs anything.
+**Details** shows the original error. **Copy problem report** copies only the app
+version, platform, and problem type. It sends nothing and omits links, titles,
+paths, and logs. The quality label on a finished job names the requested preset,
+not the resolution confirmed in the file. If a job failed, its folder may contain
+incomplete files.
+
 Select the top-right gear to open Settings. **Edit defaults** opens Downloads
 settings, where you can change the quality and destination. **Open folder**
 opens the current destination. **Local tools** opens Player, Lyrics & Tags or
 Video Encoder. Each required tool has a status; **Set up tools** opens Settings
 when a tool is missing. Tool setup progress shows its stage, bytes, speed and
 ETA when available. Its Cancel button affects only that tool operation.
+
+Settings, the separate Downloads window, Player, Lyrics & Tags, and Video
+Encoder share a 760 × 640 default size when space allows. You can still resize
+them. The tray panel and quick prompts keep their own sizes.
 
 In Settings, the highlighted **View** button shows whether you are in
 **Everyday** or **Advanced**. Choose **General**, **Downloads**, **Rules** or

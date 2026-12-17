@@ -6,6 +6,7 @@ use std::{
 use yttraydl::process::{run_capture, CancellationToken, ProcessLimits, ProcessSpec};
 use yttraydl::{
     download::{DownloadEvent, DownloadManager, JobState},
+    download_failure::FailureKind,
     history::{History, HistoryEntry, HistoryStatus},
     settings::{Preset, Settings},
 };
@@ -282,4 +283,24 @@ fn running_cancellation_produces_a_terminal_history_record() {
     manager.shutdown();
     std::fs::remove_file(path).unwrap();
     std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn native_failed_jobs_and_history_explain_the_same_problem() {
+    for (case, expected) in [
+        ("fixture-unsupported", FailureKind::UnsupportedLink),
+        ("fixture-no-ffmpeg", FailureKind::MissingFfmpeg),
+        ("fixture-merge-fail", FailureKind::Processing),
+        ("fixture-access", FailureKind::SiteAccess),
+    ] {
+        let (mut manager, _) = start(case.into());
+        wait_for(&mut manager, |m| !m.finished_jobs().is_empty());
+        let job = &manager.finished_jobs()[0];
+        assert_eq!(job.state, JobState::Failed);
+        assert_eq!(FailureKind::from_error(job.error.as_deref()), expected);
+        let entry = HistoryEntry::from_finished_job(job, 123).unwrap();
+        assert_eq!(entry.status, HistoryStatus::Failed);
+        assert_eq!(FailureKind::from_error(entry.error.as_deref()), expected);
+        assert!(!expected.problem_report().contains("example.invalid"));
+    }
 }

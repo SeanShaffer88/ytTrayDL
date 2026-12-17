@@ -9,6 +9,7 @@
 use super::*;
 #[path = "settings_pages.rs"]
 mod settings_pages;
+use yttraydl::download_failure::FailureKind;
 use yttraydl::platform;
 use yttraydl::settings::{
     AudioQuality, Container, DefaultAction, DetectionScope, PopupPosition, Preset, QueueEmptyAction,
@@ -1127,49 +1128,54 @@ impl App {
         }
     }
 
-    // Unbounded or conditional content belongs in the separate Downloads
-    // viewport, where its existing scrolling and cancellation controls remain.
-    fn download_auxiliary_ui(&mut self, ui: &mut egui::Ui) {
-        // Failure banner (0.4.0): the latest final failure, with
-        // one-click retry — failures used to be easy to miss.
-        if let Some(notice) = self.failure_notice.clone() {
-            ui.add_space(8.0);
-            egui::Frame::NONE
-                .fill(DANGER_BG)
-                .stroke(egui::Stroke::new(1.0_f32, ACCENT_DARK))
-                .corner_radius(RADIUS)
-                .inner_margin(egui::Margin::same(12))
-                .show(ui, |ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "✖ Download failed: {}",
-                            truncate(&notice.title, 44)
-                        ))
-                        .color(ACCENT)
-                        .strong(),
-                    )
-                    .on_hover_text(notice.title.clone());
-                    ui.label(
-                        egui::RichText::new(truncate(&notice.error, 90))
-                            .color(TEXT_DIM)
-                            .small(),
-                    )
-                    .on_hover_text(notice.error.clone());
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(primary_button("↻ Retry"))
-                            .on_hover_text("Download it again with the same quality and folder")
-                            .clicked()
-                        {
-                            self.retry_failure_notice();
-                        }
-                        if ui.button("Dismiss").clicked() {
-                            self.failure_notice = None;
-                        }
-                    });
-                });
-        }
+    fn open_failure_tools(&mut self, ctx: &egui::Context) {
+        settings_pages::select_tool(
+            ctx,
+            &mut self.settings_tab,
+            &mut self.settings_sections,
+            &mut self.settings_anchors,
+            &self.settings,
+            ToolFamily::FFmpeg,
+        );
+        request_module(ctx, &mut self.show_settings, "yttraydl-settings");
+    }
 
+    fn download_failure_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(notice) = self.failure_notice.clone() else {
+            return;
+        };
+        let kind = FailureKind::from_error(Some(&notice.error));
+        egui::Frame::NONE
+            .fill(DANGER_BG)
+            .stroke(egui::Stroke::new(1.0_f32, ACCENT_DARK))
+            .corner_radius(RADIUS)
+            .inner_margin(egui::Margin::same(8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let close_width = 70.0;
+                    ui.add_sized(
+                        [(ui.available_width() - close_width).max(1.0), 24.0],
+                        egui::Label::new(egui::RichText::new(kind.title()).strong()).truncate(),
+                    )
+                    .on_hover_text(&notice.title);
+                    if ui.button("Dismiss").clicked() {
+                        self.failure_notice = None;
+                    }
+                });
+                if failure_details(ui, kind, Some(&notice.error)) {
+                    self.open_failure_tools(ui.ctx());
+                }
+                if ui
+                    .small_button("Retry")
+                    .on_hover_text("Retry with the original quality and folder")
+                    .clicked()
+                {
+                    self.retry_failure_notice();
+                }
+            });
+    }
+
+    fn download_auxiliary_ui(&mut self, ui: &mut egui::Ui) {
         // Saved for later (0.4.0): links parked from the popup.
         if !self.saved_links.is_empty() {
             ui.add_space(8.0);
@@ -2036,10 +2042,7 @@ impl App {
             let size = monitor_size(ctx) - egui::vec2(48.0, 96.0);
             [size.x.max(1.0), size.y.max(1.0)]
         });
-        let initial = [
-            SETTINGS_WINDOW_SIZE[0].min(capacity[0]),
-            SETTINGS_WINDOW_SIZE[1].min(capacity[1]),
-        ];
+        let initial = work_window_size(capacity);
         let minimum = [480.0_f32.min(capacity[0]), 420.0_f32.min(capacity[1])];
         let mut monitor_signature = None;
 
@@ -2386,20 +2389,10 @@ fn download_section(
 impl App {
     pub fn downloads_ui(&mut self, ctx: &egui::Context) {
         if !self.show_downloads {
-            self.downloads_initial_size = None;
             return;
         }
         let mut open = true;
-        let empty = self.downloads.running_jobs().next().is_none()
-            && self.downloads.queued_jobs().next().is_none()
-            && self.downloads.paused_jobs().is_empty()
-            && self.downloads.finished_jobs().is_empty()
-            && self.history.entries.is_empty();
-        let initial_size = *self.downloads_initial_size.get_or_insert(if empty {
-            [800.0, 360.0]
-        } else {
-            [800.0, 560.0]
-        });
+        let (initial_size, minimum) = work_viewport_size(ctx, [460.0, 360.0]);
         let bin_missing = self.bin.is_none();
         let fetching = self.ytdlp_fetch_rx.is_some();
         let mut install = false;
@@ -2409,7 +2402,7 @@ impl App {
             egui::ViewportBuilder::default()
                 .with_title("ytTrayDL — Downloads")
                 .with_inner_size(initial_size)
-                .with_min_inner_size([460.0, 360.0]),
+                .with_min_inner_size(minimum),
             |ctx, _class| {
                 if ctx.input(|i| i.viewport().close_requested()) {
                     open = false;
@@ -2439,9 +2432,6 @@ impl App {
 
         self.restore_new_window_geometry(WindowKind::Downloads);
         self.show_downloads = open;
-        if !open {
-            self.downloads_initial_size = None;
-        }
         if install {
             self.start_ytdlp_download();
         }
@@ -2519,9 +2509,11 @@ impl App {
         let mut retry: Option<(String, Preset)> = None;
         let mut open_target: Option<std::path::PathBuf> = None;
         let mut clear_history = false;
+        let mut failure_tools = false;
 
         if !in_main {
             self.tool_progress_ui(ui);
+            self.download_failure_ui(ui);
             self.download_auxiliary_ui(ui);
         }
         premium_card(ui, |ui| {
@@ -2746,19 +2738,13 @@ impl App {
             });
         }
 
-        if in_main
-            && (self.failure_notice.is_some()
-                || !self.saved_links.is_empty()
-                || !self.last_ignored.is_empty())
-        {
-            let label = if self.failure_notice.is_some() {
-                "Saved links and notices (download failed)"
-            } else {
-                "Saved links and notices"
-            };
-            download_section(ui, true, label, |ui| {
-                self.download_auxiliary_ui(ui);
-            });
+        if in_main {
+            self.download_failure_ui(ui);
+            if !self.saved_links.is_empty() || !self.last_ignored.is_empty() {
+                download_section(ui, true, "Saved links and notices", |ui| {
+                    self.download_auxiliary_ui(ui);
+                });
+            }
         }
         if in_main {
             self.tool_progress_ui(ui);
@@ -2786,7 +2772,7 @@ impl App {
                     let mut previous_bottom = None;
                     for row in &finished {
                         paint_entry_boundary(ui, previous_bottom);
-                        job_row(
+                        failure_tools |= job_row(
                             ui,
                             row,
                             &mut open_target,
@@ -2842,7 +2828,11 @@ impl App {
                     |ui| {
                         if let Some(f) = &e.file {
                             if grid_action(ui.small_button("Open folder"), &mut action_rects)
-                                .on_hover_text("Show in Explorer")
+                                .on_hover_text(if e.status == HistoryStatus::Completed {
+                                    "Show in Explorer"
+                                } else {
+                                    "Open the folder. It may contain incomplete files."
+                                })
                                 .clicked()
                             {
                                 open_target = f.parent().map(|p| p.to_path_buf());
@@ -2868,7 +2858,7 @@ impl App {
                     HistoryStatus::Cancelled => "Cancelled",
                 };
                 let metadata = format!(
-                    "{state} · {} · {} · {}",
+                    "{state} · {} · {} · Requested quality: {}",
                     domain,
                     local_time_hhmm(e.finished_at_unix),
                     e.preset_label
@@ -2878,9 +2868,21 @@ impl App {
                         .truncate(),
                 )
                 .on_hover_text(metadata);
+                if e.status == HistoryStatus::Failed {
+                    failure_tools |= ui
+                        .push_id(("history-failure", &e.url, e.finished_at_unix), |ui| {
+                            let kind = FailureKind::from_error(e.error.as_deref());
+                            ui.label(egui::RichText::new(kind.title()).small().strong());
+                            failure_details(ui, kind, e.error.as_deref())
+                        })
+                        .inner;
+                }
                 previous_bottom = Some(ui.min_rect().bottom());
             }
         });
+        if failure_tools {
+            self.open_failure_tools(ui.ctx());
+        }
         if pause_all_flag {
             self.downloads.pause_all();
         }
@@ -3261,14 +3263,43 @@ impl App {
     }
 }
 
+/// Shared row for contextual help; only an explicit Tools click returns an intent.
+fn failure_details(ui: &mut egui::Ui, kind: FailureKind, error: Option<&str>) -> bool {
+    let mut setup = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            egui::RichText::new(kind.next_step())
+                .small()
+                .color(TEXT_DIM),
+        );
+        if kind.points_to_tools() && ui.small_button("Open Tools").clicked() {
+            setup = true;
+        }
+    });
+    egui::CollapsingHeader::new("Details").show(ui, |ui| {
+        if let Some(detail) = error {
+            let detail: String = detail.chars().take(1024).collect();
+            ui.label(egui::RichText::new(detail).small());
+        }
+        if ui
+            .small_button("Copy problem report")
+            .on_hover_text("Copies the app version and problem type only. Nothing is sent.")
+            .clicked()
+        {
+            ui.ctx().copy_text(kind.problem_report());
+        }
+    });
+    setup
+}
+
 fn job_row(
     ui: &mut egui::Ui,
     row: &FinishedRow,
     open_target: &mut Option<std::path::PathBuf>,
     retry_finished: &mut Option<u64>,
     remove_finished: &mut Option<u64>,
-) {
-    let (id, title, url, state, file, err, _preset) = row;
+) -> bool {
+    let (id, title, url, state, file, err, preset) = row;
     let state = *state;
     let (ch, color) = match state {
         JobState::Done => ("✓", OK_GREEN),
@@ -3301,7 +3332,11 @@ fn job_row(
         |ui| {
             if let Some(f) = file {
                 if grid_action(ui.small_button("Open folder"), &mut action_rects)
-                    .on_hover_text("Show in Explorer")
+                    .on_hover_text(if state == JobState::Done {
+                        "Show in Explorer"
+                    } else {
+                        "Open the folder. It may contain incomplete files."
+                    })
                     .clicked()
                 {
                     *open_target = f.parent().map(|p| p.to_path_buf());
@@ -3331,10 +3366,23 @@ fn job_row(
     };
     let details = format!("{status} · {}", host_of(url));
     ui.label(egui::RichText::new(details).small().color(TEXT_DIM));
-    if let Some(error) = err {
-        ui.add(egui::Label::new(error).truncate())
-            .on_hover_text(error);
+    if state == JobState::Failed {
+        return ui
+            .push_id(("finished-failure", id), |ui| {
+                let kind = FailureKind::from_error(err.as_deref());
+                ui.label(egui::RichText::new(kind.title()).strong().small());
+                failure_details(ui, kind, err.as_deref())
+            })
+            .inner;
     }
+    if state == JobState::Done {
+        ui.label(
+            egui::RichText::new(format!("Requested quality: {}", preset.label()))
+                .small()
+                .color(TEXT_DIM),
+        );
+    }
+    false
 }
 
 #[cfg(test)]

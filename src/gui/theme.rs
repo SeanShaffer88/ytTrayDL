@@ -53,7 +53,28 @@ pub const DANGER_BG: egui::Color32 = egui::Color32::from_rgb(0x2A, 0x0E, 0x0E);
 pub const RADIUS: u8 = 9;
 /// Default inner size of the standalone Settings window
 /// (0.5.1; Settings was a slide-out drawer in 0.2.1–0.5.0).
-pub const SETTINGS_WINDOW_SIZE: [f32; 2] = [600.0, 640.0];
+/// Shared opening size for work windows, not the dock or quick prompts.
+pub const WORK_WINDOW_SIZE: [f32; 2] = [760.0, 640.0];
+
+pub fn work_window_size(capacity: [f32; 2]) -> [f32; 2] {
+    std::array::from_fn(|axis| WORK_WINDOW_SIZE[axis].min(capacity[axis].max(1.0)))
+}
+
+pub fn work_viewport_size(ctx: &egui::Context, preferred_min: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    let capacity = ctx
+        .input(|input| input.viewport().monitor_size)
+        .map(|size| [(size.x - 48.0).max(1.0), (size.y - 96.0).max(1.0)])
+        .unwrap_or(WORK_WINDOW_SIZE);
+    let minimum = std::array::from_fn(|axis| preferred_min[axis].min(capacity[axis]));
+    (work_window_size(capacity), minimum)
+}
+
+#[cfg(test)]
+#[test]
+fn work_window_default_is_consistent_but_fits_a_small_display() {
+    assert_eq!(work_window_size([1920.0, 1080.0]), [760.0, 640.0]);
+    assert_eq!(work_window_size([600.0, 400.0]), [600.0, 400.0]);
+}
 
 /// Runtime-generated window/tray icon: white down-arrow on a black
 /// rounded square with a red outline (matches assets/icon.ico).

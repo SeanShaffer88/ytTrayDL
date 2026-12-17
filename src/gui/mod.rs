@@ -26,6 +26,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 use yttraydl::dedupe::SeenCache;
 use yttraydl::download::{DownloadEvent, DownloadManager, JobState};
+use yttraydl::download_failure::FailureKind;
 use yttraydl::history::{now_unix, History, HistoryEntry, HistoryStatus};
 #[cfg(windows)]
 use yttraydl::platform;
@@ -599,8 +600,6 @@ pub struct App {
     tool_window_aligned: [bool; 6],
     window_geometry_dirty: bool,
     last_geometry_save: Instant,
-    /// A creation hint only; queue changes must not resize an open window.
-    downloads_initial_size: Option<[f32; 2]>,
     #[cfg(feature = "field-validation")]
     field_metrics: field_metrics::Metrics,
 }
@@ -835,7 +834,6 @@ impl App {
             tool_window_aligned: [false; 6],
             window_geometry_dirty: false,
             last_geometry_save: Instant::now(),
-            downloads_initial_size: None,
             #[cfg(feature = "field-validation")]
             field_metrics: field_metrics::Metrics::start(),
         };
@@ -1830,11 +1828,9 @@ impl App {
                                 .unwrap_or_else(|| "yt-dlp reported an error".to_string()),
                         });
                         if self.settings.notify_on_error {
+                            let kind = FailureKind::from_error(error.as_deref());
                             self.toast(
-                                format!(
-                                    "Download failed: {}",
-                                    error.unwrap_or_else(|| job.title.clone())
-                                ),
+                                format!("Download failed. {}", kind.next_step()),
                                 ToastKind::Error,
                             );
                         }

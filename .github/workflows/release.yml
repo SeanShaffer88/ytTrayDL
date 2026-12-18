@@ -21,13 +21,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Validate tag and notes
         shell: pwsh
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"$').Matches.Groups[1].Value
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid application version' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and application version must match' }
-          if (-not (Test-Path "docs/RELEASE-$version.md")) { throw 'Versioned release notes are required' }
+          $checker = Join-Path $env:RUNNER_TEMP 'release_changelog.py'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SeanShaffer88/aitools/16b48394445ab9a57da8a25197fe002f05164c76/workflow_tools/release_changelog/release_changelog.py' -OutFile $checker
+          if ((Get-FileHash -LiteralPath $checker).Hash -ne 'dff8cb41c91f8d029023e3dd102b0f46f6a1ae1d2e45e8d1c55f531a556a5a03') { throw 'Changelog checker hash mismatch' }
+          $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          python $checker $version --file CHANGELOG.md --extract $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release changelog validation failed' }
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run native tests and build release executable
         shell: pwsh
@@ -148,10 +156,10 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:GITHUB_REF_NAME @assets --clobber
             if ($LASTEXITCODE -ne 0) { throw 'Asset upload to the existing release failed' }
-            gh release edit $env:GITHUB_REF_NAME --title "ytTrayDL v$version" --notes-file "docs/RELEASE-$version.md" --draft=false
+            gh release edit $env:GITHUB_REF_NAME --title "ytTrayDL v$version" --notes-file (Join-Path $env:RUNNER_TEMP 'release-notes.md') --draft=false
             if ($LASTEXITCODE -ne 0) { throw 'Existing release update failed' }
           } else {
-            gh release create $env:GITHUB_REF_NAME --verify-tag --draft --title "ytTrayDL v$version" --notes-file "docs/RELEASE-$version.md" @assets
+            gh release create $env:GITHUB_REF_NAME --verify-tag --draft --title "ytTrayDL v$version" --notes-file (Join-Path $env:RUNNER_TEMP 'release-notes.md') @assets
             if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
           }
           $releaseUrl = gh release view $env:GITHUB_REF_NAME --json apiUrl --jq .apiUrl

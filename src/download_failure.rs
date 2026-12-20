@@ -156,19 +156,14 @@ mod tests {
                 "ERROR: HTTP Error 429: Too Many Requests",
                 FailureKind::Network,
             ),
-            (
-                "ERROR: Unable to extract video data",
-                FailureKind::SiteChanged,
-                ),
-            (
-                "ERROR: [Errno 13] Permission denied",
-                FailureKind::Permission,
-                ),
+                    ("ERROR: Unable to extract video data", FailureKind::SiteChanged),
+            ("ERROR: [Errno 13] Permission denied", FailureKind::Permission),
             ("ERROR: HTTP Error 403: Forbidden", FailureKind::Other),
         ] {
             assert_eq!(FailureKind::from_error(Some(diagnostic)), expected);
             assert_ne!(expected.next_step(), "");
         }
+        
         assert_eq!(FailureKind::from_error(None), FailureKind::Other);
         let overlong = "x".repeat(2048) + "ffmpeg not found";
         assert_eq!(FailureKind::from_error(Some(&overlong)), FailureKind::Other);

@@ -162,7 +162,7 @@ mod tests {
             ),
             (
                 "ERROR: [Errno 13] Permission denied",
-                FailureKind::Permission,
+                    FailureKind::Permission,
         ),
             ("ERROR: HTTP Error 403: Forbidden", FailureKind::Other),
         ] {
@@ -170,8 +170,8 @@ mod tests {
             assert_ne!(expected.next_step(), "");
         }
         
-                assert_eq!(FailureKind::from_error(None), FailureKind::Other);
-let overlong = "x".repeat(2048) + "ffmpeg not found";
+        assert_eq!(FailureKind::from_error(None), FailureKind::Other);
+        let overlong = "x".repeat(2048) + "ffmpeg not found";
         assert_eq!(FailureKind::from_error(Some(&overlong)), FailureKind::Other);
     }
 

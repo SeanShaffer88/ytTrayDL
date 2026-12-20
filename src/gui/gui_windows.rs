@@ -3035,9 +3035,9 @@ impl App {
                     premium_card(ui, |ui| {
                         ui.label("ytTrayDL watches your clipboard for links yt-dlp can download. Copy a link and it either asks (with a small popup) or quietly downloads with your defaults — your choice, per domain if you like.");
                         ui.add_space(4.0);
-                        ui.label("All downloading is done by yt-dlp; ytTrayDL is a friendly shell around it. No telemetry, no accounts, settings stay on this PC.");
+                        ui.label("All downloading is done by yt-dlp; ytTrayDL is a friendly shell around it. Free: no ads, no donations, no account, no usage caps, no bundled offers, and no telemetry. Settings stay on this PC.");
                         ui.add_space(4.0);
-                        ui.label("Site changes can break downloads until yt-dlp updates. ytTrayDL uses the network only for downloads, tool downloads and checks, and lyrics search if you start it. The player plays local files only, with a separate ffplay install.");
+                        ui.label("Site changes can break downloads until yt-dlp updates. Check for an app update, then retry, and report a problem at https://github.com/SeanShaffer88/ytTrayDL/issues if it continues. ytTrayDL uses the network only for downloads, tool downloads and checks, and lyrics search if you start it. The player plays local files only, with a separate ffplay install.");
                         ui.add_space(4.0);
                         ui.label(egui::RichText::new("Tray icon hidden? Launch ytTrayDL again, or press Ctrl+Alt+G, and it comes back with Settings open.").color(TEXT_DIM));
                     });

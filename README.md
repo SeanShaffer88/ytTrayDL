@@ -10,6 +10,9 @@ the queue. You can also ask it to watch for links you copy.
 
 **Free and open source. For Windows 10 and 11, 64-bit.**
 
+ytTrayDL is free. No ads, no optional donations, no account, no usage caps, no bundled offers, and no telemetry.
+[Compatibility: tested sites and formats, last checked 2026-12-19](docs/COMPATIBILITY.md)
+
 [Download the latest release](https://github.com/SeanShaffer88/ytTrayDL/releases/latest)
 · [Read the user guide](https://github.com/SeanShaffer88/ytTrayDL/blob/main/docs/USER-GUIDE.md)
 · [Report a problem](https://github.com/SeanShaffer88/ytTrayDL/issues)

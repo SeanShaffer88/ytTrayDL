@@ -8,6 +8,8 @@ pub enum FailureKind {
     UnavailableFormat,
     NoSpace,
     Network,
+    SiteChanged,
+    Permission,
     Other,
 }
 
@@ -64,6 +66,10 @@ impl FailureKind {
             "http error 429",
         ]) {
             Self::Network
+        } else if has(&["unable to extract", "extractor error"]) {
+            Self::SiteChanged
+        } else if has(&["permission denied", "access is denied"]) {
+            Self::Permission
         } else {
             Self::Other
         }
@@ -78,6 +84,8 @@ impl FailureKind {
             Self::UnavailableFormat => "The requested quality is not available",
             Self::NoSpace => "Not enough disk space",
             Self::Network => "Could not finish the network request",
+            Self::SiteChanged => "The site may have changed.",
+            Self::Permission => "The app could not write to the download folder.",
             Self::Other => "Download failed",
         }
     }
@@ -91,6 +99,8 @@ impl FailureKind {
             Self::UnavailableFormat => "Use Review options to choose another quality.",
             Self::NoSpace => "Free space in the download destination, then retry.",
             Self::Network => "Check your connection or wait a moment, then retry.",
+            Self::SiteChanged => "Check for an app update, then retry.",
+            Self::Permission => "Choose a folder you can write to, then retry.",
             Self::Other => "Open Details to see what the downloader reported.",
         }
     }
@@ -146,11 +156,20 @@ mod tests {
                 "ERROR: HTTP Error 429: Too Many Requests",
                 FailureKind::Network,
             ),
+            (
+                "ERROR: Unable to extract video data",
+                FailureKind::SiteChanged,
+            ),
+            (
+                "ERROR: [Errno 13] Permission denied",
+                FailureKind::Permission,
+            ),
             ("ERROR: HTTP Error 403: Forbidden", FailureKind::Other),
         ] {
             assert_eq!(FailureKind::from_error(Some(diagnostic)), expected);
             assert_ne!(expected.next_step(), "");
         }
+
         assert_eq!(FailureKind::from_error(None), FailureKind::Other);
         let overlong = "x".repeat(2048) + "ffmpeg not found";
         assert_eq!(FailureKind::from_error(Some(&overlong)), FailureKind::Other);

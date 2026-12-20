@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.18.0] - 2026-12-19
+
+### Added
+- docs/COMPATIBILITY.md (tested sites and formats, last checked 2026-12-19).
+- docs/SUPPORT.md (report categories; no guaranteed response time).
+- docs/ROADMAP.md (data loss and security first).
+- SiteChanged and Permission failure kinds with next steps.
+
+### Changed
+- Free offer stated plainly in README.md and About: no ads, donations, account, caps, bundled offers, or telemetry.
+- Failure messages cover unsupported links, site changes, network trouble, and permission  problems.
+
+### Deprecated
+- None.
+
+### Removed
+- None.
+
+### Fixed
+- None.
+
+### Security
+- None.
+
 ## [0.17.0] - 2026-12-17
 
 - Dock the Downloads panel at the bottom right on Windows. A tray click opens or hides it, and the window X hides it without quitting.

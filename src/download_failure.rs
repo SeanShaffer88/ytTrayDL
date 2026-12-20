@@ -160,10 +160,7 @@ mod tests {
                 "ERROR: Unable to extract video data",
                 FailureKind::SiteChanged,
             ),
-            (
-            "ERROR: [Errno 13] Permission denied",
-                        FailureKind::Permission,
-        ),
+            ("ERROR: [Errno 13] Permission denied", FailureKind::Permission),
             ("ERROR: HTTP Error 403: Forbidden", FailureKind::Other),
         ] {
             assert_eq!(FailureKind::from_error(Some(diagnostic)), expected);

@@ -10,7 +10,7 @@
 
 ### Changed
 - Free offer stated plainly in README.md and About: no ads, donations, account, caps, bundled offers, or telemetry.
-- Failure messages cover unsupported links, site changes, network trouble, and permission  problems.
+- Failure messages cover unsupported links, site changes, network trouble, and permission problems.
 
 ### Deprecated
 - None.

@@ -1,4 +1,22 @@
-# ytTrayDL
+<p align="center"><img src="assets/icon.png" width="96" alt="ytTrayDL icon"></p>
+
+<h1 align="center">ytTrayDL</h1>
+<p align="center"><strong>Queue authorized media downloads and organize local files.</strong></p>
+<p align="center">Windows tray media tool with download choices, queue controls and local conversion tools.</p>
+
+<div align="center">
+
+[English](README.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Italiano](docs/i18n/README.it.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Polski](docs/i18n/README.pl.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-Hans.md)
+
+[![Release](https://img.shields.io/github/v/release/SeanShaffer88/ytTrayDL?label=release)](https://github.com/SeanShaffer88/ytTrayDL/releases/latest) · [![Build checks](https://github.com/SeanShaffer88/ytTrayDL/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SeanShaffer88/ytTrayDL/actions/workflows/ci.yml) · [![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/USER-GUIDE.md) · [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[Setup EXE](https://github.com/SeanShaffer88/ytTrayDL/releases/download/v0.18.0/ytTrayDL-v0.18.0-x64-Setup.exe) · [PortableApps](https://github.com/SeanShaffer88/ytTrayDL/releases/download/v0.18.0/ytTrayDLPortable_0.18.0.paf.exe) · [SHA-256](https://github.com/SeanShaffer88/ytTrayDL/releases/download/v0.18.0/SHA256SUMS.txt) · [Test evidence](https://github.com/SeanShaffer88/ytTrayDL/releases/download/v0.18.0/ytTrayDL-v0.18.0-real-media-evidence.json) · [Release notes](https://github.com/SeanShaffer88/ytTrayDL/releases/tag/v0.18.0)
+
+</div>
+
+Current stable **0.18.0**. Tested websites and formats are listed in [compatibility](docs/COMPATIBILITY.md); source-site changes may break downloads until the media tools are updated. Download only media you have permission to save. Internet access is required for remote downloads; local media tools are separate. Keep downloaded files outside the installation folder.
+
+The linked localized quick guides are machine-assisted and await native-language review. The English documentation remains the detailed reference; translated documentation does not promise a localized application interface.
 
 Download videos and audio on Windows without typing commands. Paste links into
 one box, choose your download defaults, and keep working while ytTrayDL handles
@@ -22,7 +40,7 @@ ytTrayDL is free. No ads, no optional donations, no account, no usage caps, no b
 
 ![ytTrayDL 0.17.0 Downloads panel with link entry, download defaults, and queue](docs/screenshots/v0.17.0-downloads.png)
 
-Captured in ytTrayDL 0.17.0 on Windows with a fresh portable profile.
+Historical native capture: ytTrayDL 0.17.0 on Windows with a fresh portable profile; not a new 0.18.0 capture.
 
 <details>
 <summary>See Everyday and Advanced Settings</summary>
